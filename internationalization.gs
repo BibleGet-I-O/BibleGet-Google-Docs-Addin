@@ -457,13 +457,13 @@ var __ = function(str,ling){
         "de":"Ich kann eine leere Abfrage nicht senden.",
         "pt":""
       },
-      "Mixed notations have been detected. Please use either english notation or european notation.":{
-        "en":"Mixed notations have been detected. Please use either english notation or european notation.",
-        "it":"Sono state rilevate notazioni multiple. Si prega utilizzare o la notazione inglese, o la notazione europea.",
-        "es":"Se han detectado varias notaciónes. Por favor, utilice o la notación Inglés, o la notación internacional.",
-        "fr":"Notations multiples ont été détectées. Se il vous plaît utiliser ou la notation anglaise, ou la notation européenne.",
-        "de":"Multiple Notationen erkannt wurden. Bitte benutzen Sie entweder Englisch Notation oder europäische Notation.",
-        "pt":""
+      "Mixed notations have been detected. Please use either colon notation (Jn 3:16) or comma notation (Jn 3,16).":{
+        "en":"Mixed notations have been detected. Please use either colon notation (Jn 3:16) or comma notation (Jn 3,16).",
+        "it":"Sono state rilevate notazioni miste. Si prega di utilizzare o la notazione con i due punti (Gv 3:16), o la notazione con la virgola (Gv 3,16).",
+        "es":"Se han detectado notaciones mixtas. Por favor, utilice o la notación con dos puntos (Jn 3:16), o la notación con coma (Jn 3,16).",
+        "fr":"Des notations mixtes ont été détectées. Veuillez utiliser soit la notation avec deux-points (Jn 3:16), soit la notation avec virgule (Jn 3,16).",
+        "de":"Gemischte Notationen wurden erkannt. Bitte verwenden Sie entweder die Doppelpunkt-Notation (Joh 3:16) oder die Komma-Notation (Joh 3,16).",
+        "pt":"Foram detectadas notações mistas. Por favor, utilize ou a notação com dois-pontos (Jo 3:16), ou a notação com vírgula (Jo 3,16)."
       },
       "When doing a search by keyword, you cannot select more than one version":{
         "en":"When doing a search by keyword, you cannot select more than one version",

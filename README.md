@@ -16,9 +16,9 @@ The BibleGet I/O service (https://www.bibleget.io) supports multiple versions of
 
 A Google Docs add-on is the perfect example for a utilization of this service. The “BibleGet I/O” add-on let’s you insert Bible quotes into your document using standard Bible citation queries.
 
-The BibleGet I/O service and it’s Google Docs plugin can understand either of two bible citation notations:
-the european format, where a “comma” is the chapter-verse separator, a “dot” is a verse-then-verse separator, and a “dash” is a from-to separator (either for “chapter to chapter”, or “chapter-verse to verse”, or “chapter-verse to chapter-verse”), and a “semi-colon” is a query separator. When there is no book indication at the beginning of a query following a semi-colon, it is intended that the previous book is continued.
-the english format, where a “colon” is the chapter-verse separator, a “comma” is a verse-then-verse separator, and a “dash” is again a from-to separator (similarly to the european format); also the semi-colon is similarly a query separator.
+The BibleGet I/O service and it’s Google Docs plugin can understand either of two bible citation notations (see [Citation Notation](https://github.com/BibleGet-I-O/endpoint/wiki/Citation-Notation)):
+**comma notation** (e.g. `Jn 3,16.18`), where a “comma” is the chapter-verse separator, a “dot” is a verse-then-verse separator, and a “dash” is a from-to separator (either for “chapter to chapter”, or “chapter-verse to verse”, or “chapter-verse to chapter-verse”), and a “semi-colon” is a query separator. When there is no book indication at the beginning of a query following a semi-colon, it is intended that the previous book is continued.
+**colon notation** (e.g. `Jn 3:16,18`), where a “colon” is the chapter-verse separator, a “comma” is a verse-then-verse separator, and a “dash” is again a from-to separator (similarly to comma notation); also the semi-colon is similarly a query separator.
 
 Here’s an example: select the following query, open the BibleGet sidebar, and paste the query into the Search box. Click on the Search button. The bible quotations will be retrieved from the server. Make sure you have set your preferred formatting in the Format tab, then when you’re ready click on “Insert into the Document”. The scripture quotes will be inserted at the start of the line of the current cursor position.
 

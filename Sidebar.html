@@ -327,9 +327,9 @@ queryClean = function(query){
   query = query.trim().replace(/ /g,'');
       
   if(query.indexOf(':') != -1 && query.indexOf('.') != -1){
-    alertMe('<?!=__("Mixed notations have been detected. Please use either english notation or european notation.",locale)?> <'+query+'>');
+    alertMe('<?!=__("Mixed notations have been detected. Please use either colon notation (Jn 3:16) or comma notation (Jn 3,16).",locale)?> <'+query+'>');
   }
-  else if(query.indexOf(':') != -1){ //if english notation is detected, translate it to european notation
+  else if(query.indexOf(':') != -1){ //if colon notation is detected, translate it to comma notation
     if(query.indexOf(',') != -1){
       query = query.replace(/,/g,'.');
     }
