@@ -608,6 +608,9 @@ function fetchSearchResults(request){
     alertMe(__('There were no results for the keyword {k} in the version {v}',locale).formatUnicorn({k:keyword,v:version}) );
   }
   else{
+    //the API does not repeat what was searched, nor give the reference of a result: the dialog shows the one, docInsert reads the other
+    Object.assign(answer.json.info,{'keyword':keyword,'version':version});
+    for(let verse of answer.json.results){ verse.originalquery = verse.chapter + ',' + verse.verse + (verse.verse_segment || ''); }
     openSearchResults(JSON.stringify(answer.json));
   }
 }

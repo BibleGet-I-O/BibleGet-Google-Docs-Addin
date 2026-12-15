@@ -204,6 +204,25 @@ test('a keyword search uses the v4 route', () => {
     assert.equal(env.dialogs.length, 1);
 });
 
+// The route answers without the keyword, the version or the reference of a row
+const searchAnswer = { results: [{ book: 'Genesis', bookabbrev: 'Gen', booknum: 0, univbooknum: 1, chapter: 2, verse: 4, verse_segment: 'b', verse_label: null, version: 'X', text: 'the heavens' }], errors: [], info: { ENDPOINT_VERSION: 'dev' } };
+
+test('the results dialog gets the keyword and the version it displays', () => {
+    const env = addon(server(searchAnswer));
+    env.call('fetchSearchResults', { keyword: 'heavens', version: 'X', exactmatch: false });
+    const { info } = JSON.parse(JSON.parse(env.dialogs[0].searchresults));
+    assert.deepEqual([info.keyword, info.version, info.ENDPOINT_VERSION], ['heavens', 'X', 'dev']);
+});
+
+test('a search result can be inserted with the full reference in the heading', () => {
+    const env = addon(server(searchAnswer));
+    env.call('setDefaultUserProperties');
+    env.user.setProperty('LayoutPrefs', JSON.stringify({ ...JSON.parse(env.user.getProperty('LayoutPrefs')), BOOKCHAPTERFULLQUERY: true }));
+    env.call('fetchSearchResults', { keyword: 'heavens', version: 'X', exactmatch: false });
+    env.call('docInsert', { results: JSON.parse(JSON.parse(env.dialogs[0].searchresults)).results });
+    assert.equal(env.paragraphs[1].runs[0].text, 'Genesis 2,4b');
+});
+
 // ---- the document
 
 const verse = (number, text, more = {}) => ({ book: 'Psalms', bookabbrev: 'Ps', booknum: 5, univbooknum: '23', chapter: 1, verse: number, verse_segment: null, verse_label: null, version: 'X', originalquery: 'Ps1', text, ...more });
