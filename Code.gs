@@ -844,8 +844,8 @@ function docInsert(json){
       if(BibleGetProperties.LayoutPrefs.BOOKCHAPTERFULLQUERY){
         //retrieve the orginal query from originalquery property in the json response received
         let origQuery = verses[i].originalquery; //we need to remove the book name and chapter from this query
-        let regexA = hackRegex(/^[1-3]{0,1}((\p{L}\p{M}*)+)[1-9][0-9]{0,2}/); //match book and chapter
-        let regexB = hackRegex(/^[1-9][0-9]{0,2}/);                           //sometimes we will only have chapter and no book
+        let regexA = hackRegex(/^[1-3]{0,1}((\p{L}\p{M}*)+)[1-9][0-9]{0,2}[aAbB]?(\([1-9][0-9]{0,2}[aAbB]?\))?/); //match book and chapter, with a psalm's half and other number (113b(115))
+        let regexB = hackRegex(/^[1-9][0-9]{0,2}[aAbB]?(\([1-9][0-9]{0,2}[aAbB]?\))?/);  //sometimes we will only have chapter and no book
         if(verses[i].originalquery.match(regexA) === null){
           bkChStr += verses[i].originalquery.replace(regexB,'');
         }else{

@@ -251,6 +251,17 @@ function checkQuery(thisquery,indexes,thisbook){
     if(validBookIndex != -1){
       //we can remove book from query now
       thisquery = thisquery.replace(thisbook,'');
+      // Take off the marks a liturgical book may print on a psalm number, so that the rules below see the bare
+      // number: a half (113B, 9A, 147B) and the other numbering's number in parentheses (115(113B), 113B(115)).
+      // Only this copy loses them: processQueries sends the query as written, and the API reads the marks.
+      // A chapter is the number that starts the query, or that follows a dash, and comes before a comma;
+      // in a query without commas, every number is a chapter.
+      var chapterFollows = thisquery.indexOf(',') == -1 ? '(?=-|$)' : '(?=,)';
+      var unmarked = thisquery.replace(new RegExp('(^|-)([1-9][0-9]{0,2})[ab]?(?:\\([1-9][0-9]{0,2}[ab]?\\))?' + chapterFollows, 'gi'), '$1$2');
+      // A marked psalm is checked for its form only: the indexes give each edition's own numbering, while the
+      // marks may name the other one, so the API checks its bounds.
+      var boundsIndexes = unmarked === thisquery ? indexes : {};
+      thisquery = unmarked;
       if(thisquery.indexOf('.') != -1){
         if(thisquery.indexOf(',') == -1 || thisquery.indexOf(',') > thisquery.indexOf('.') ){ //if there is no comma, or the comma comes after the period
           alertMe(_r("You cannot use a period if you haven't first used a comma.",locale)+'<'+thisquery+'>');
@@ -301,7 +312,7 @@ function checkQuery(thisquery,indexes,thisbook){
           //docLog(JSON.stringify(matches));
           var myidx = validBookIndex+1;
           for(var k in matches){ //for each chapter captured in the querystring
-            for(var j in indexes){ //for each version in the indexes
+            for(var j in boundsIndexes){ //for each version in the indexes
               //docLog(JSON.stringify(indexes[j]["book_num"]));
               //docLog(myidx);
               var bookidx = indexes[j]["book_num"].indexOf(myidx);
@@ -322,7 +333,7 @@ function checkQuery(thisquery,indexes,thisbook){
             if(parts.length != 2){ alertMe(_r('You seem to have a malformed querystring, there should be only one dash.',locale)+' <'+thisquery+'>'); return false; }
             for(var p in parts){
               var pp = parts[p].split(',').map(parseInt); //pp[0]=chapter, pp[1]=verse
-              for(var j in indexes){ //for each version in the indexes
+              for(var j in boundsIndexes){ //for each version in the indexes
                 //docLog(JSON.stringify(indexes[j]["book_num"]));
                 //docLog(myidx);
                 var bookidx = indexes[j]["book_num"].indexOf(myidx);
@@ -351,7 +362,7 @@ function checkQuery(thisquery,indexes,thisbook){
                 }
                 var highverse = parseInt(matches.pop());
                 //docLog(highverse);
-                for(var j in indexes){ //for each version in the indexes
+                for(var j in boundsIndexes){ //for each version in the indexes
                   //docLog(JSON.stringify(indexes[j]["book_num"]));
                   //docLog(myidx);
                   var bookidx = indexes[j]["book_num"].indexOf(myidx);
@@ -370,7 +381,7 @@ function checkQuery(thisquery,indexes,thisbook){
               var match = thisquery.match(regex);
               if(match!==null){
                 var highverse = parseInt(match[1]);
-                for(var j in indexes){
+                for(var j in boundsIndexes){
                   var bookidx = indexes[j]["book_num"].indexOf(myidx);
                   var chapters_verselimit = indexes[j]["verse_limit"][bookidx];
                   var verselimit = parseInt(chapters_verselimit[parseInt(parts[0])-1]);
@@ -390,7 +401,7 @@ function checkQuery(thisquery,indexes,thisbook){
             }
             if(matches.length>0){
               var highverse = parseInt(matches.pop());
-              for(var j in indexes){
+              for(var j in boundsIndexes){
                 var bookidx = indexes[j]["book_num"].indexOf(myidx);
                 var chapters_verselimit = indexes[j]["verse_limit"][bookidx];
                 var verselimit = parseInt(chapters_verselimit[parseInt(parts[0])-1]);
@@ -406,7 +417,7 @@ function checkQuery(thisquery,indexes,thisbook){
       }else{ //end if from line 248 
         var chapters = thisquery.split('-'); //if there is no dash, this will result in a single chapter; otherwise in multiple chapters
         for(var z in chapters){
-          for(var j in indexes){ //for each version in the indexes
+          for(var j in boundsIndexes){ //for each version in the indexes
             var bookidx = indexes[j]["book_num"].indexOf(validBookIndex+1);
             var chapter_limit = indexes[j]["chapter_limit"][bookidx];
             if(parseInt(chapters[z])>chapter_limit){
