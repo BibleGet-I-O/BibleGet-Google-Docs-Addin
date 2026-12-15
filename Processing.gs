@@ -88,77 +88,6 @@ function hackRegex(regexpString){
 }
 
 /* 
- * FUNCTION idxOf 
- * @var needle
- * @var haystack
- */
-function idxOf(needle,haystack) {
-  for(var i in haystack){
-    if(Array.isArray(haystack[i])){
-      for(var x in haystack[i]){
-        if(haystack[i][x].indexOf(needle) != -1){
-          return i;
-        }
-      }
-    }
-    else if(haystack[i].indexOf(needle) != -1){
-      return i;
-    }
-  }
-  return -1;
-}
-
-/* 
- * FUNCTION isValidBook 
- * @var book
- */
-function isValidBook(book){
-  var biblebooks = [];
-  var userProperties = PropertiesService.getScriptProperties();
-  if(userProperties.getProperty("biblebooks0")===null){
-    //docLog('biblebooks not yet defined in script properties, now retrieving from server');
-    setScriptProps();
-  }
-  var usrProps = userProperties.getProperties();
-  for(let i=0;i<73;i++){
-    let usrprop = "biblebooks"+i;
-    let jsbook = JSON.parse(usrProps[usrprop]);
-    biblebooks.push(jsbook);
-  }
-  return idxOf(book,biblebooks);
-}
-
-/* 
- * FUNCTION getMetaData 
- * @var request
- */
-function getMetaData(request){
-  //request can be for building the biblebooks variable, or for building version indexes, or for requesting current validversions
-  var payload = {};
-  if(typeof request === 'string'){
-    payload = {'query':request};
-  }
-  else if(typeof request === 'object'){
-    payload = {'query':request.query};
-    if(request.hasOwnProperty('versions')){
-      payload.versions = request.versions; 
-    }
-  }
-  let response = UrlFetchApp.fetch(ENDPOINTURLMETADATA,{'method':'post','payload':payload}).getContentText();
-
-  var myjson = {};
-  myjson = JSON.parse(response);
-  if(myjson.hasOwnProperty("results")){
-    return myjson;
-    //var verses = myjson.results;      
-  }  
-  else{
-    consoleLog("what is going on");
-    return false;
-  }
-}
-
-/* 
  * FUNCTION toProperCase 
  * @var str
  */
@@ -179,335 +108,34 @@ function toProperCase(txt){
 }
 
 
-/* 
- * FUNCTION processQueries 
- * @var queries
+/*
+ * Function setScriptProps
+ * Caches the names of the books and the list of the Bible versions in the script properties, for all users.
+ * The client key is in the script properties too: do not delete them all.
  */
-function processQueries(queries,versions){
-  var goodqueries = [];
-  var thisbook;
-  let locale = 'en';
-  try{ locale = getUserLocale(); }
-  catch(e){ alertMe("Error: " + e.message + "\r\nFile: " + e.fileName + "\r\nLine: " + e.lineNumber); }
-  var scriptProperties = PropertiesService.getScriptProperties();
-  if(scriptProperties.getProperty(versions[0]+"IDX")===null){
-    setScriptProps();
-  }
-  var indexes = {};
-  for(var l in versions){
-    indexes[versions[l]] = JSON.parse(scriptProperties.getProperty(versions[l]+"IDX"));
-  }
-  //docLog(JSON.stringify(indexes));
-  for(var x in queries){
-    var thisquery = toProperCase(queries[x]);
-    if(x===0){
-      var regex = /^[1-3]{0,1}((\p{L}\p{M}*)+)/;
-      regex = hackRegex(regex);
-      if(thisquery.match(regex) === null ){             
-        alertMe(_r("There must be a valid book indicator at the start of the query.",locale));
-        return false;
-      }
-    }    
-    var temp = checkQuery(thisquery,indexes,thisbook);
-    if(temp !== false){
-      //docLog("thisbook as returned from checkQuery = "+thisbook);
-      goodqueries.push(thisquery);          
-    }else{
-      thisbook = temp;
-    }
-  }
-  return goodqueries;
-}
-
-/* 
- * FUNCTION checkQuery 
- * @var thisquery
- */
-function checkQuery(thisquery,indexes,thisbook){
-  let locale = 'en';
-  try{ locale = getUserLocale(); }
-  catch(e){ alertMe("Error: " + e.message + "\r\nFile: " + e.fileName + "\r\nLine: " + e.lineNumber); }
-  var msg;
-  //docLog("Now running checkQuery on query = "+thisquery);
-  thisbook = thisbook || '';
-  try{
-    var regexA = hackRegex(/^[1-3]{0,1}((\p{L}\p{M}*)+)[1-9][0-9]{0,2}/); //match book followed by chapter
-    var regexB = hackRegex(/^[1-3]{0,1}((\p{L}\p{M}*)+)/);                //match just book
-  }catch(e){
-    alertMe('[checkQuery ERROR] '+e.message+' in '+e.fileName+' on line '+e.lineNumber);
-  }
-  var match;
-  if(match = thisquery.match(regexB)){
-    //docLog('we have a match for regexB');
-    thisbook = match[0];
-    //docLog("We have gotten the value of thisbook in checkQuery: "+thisbook);
-    //docLog("thisquery.match(regexA): "+thisquery.match(regexA)+"; thisquery.match(regexB): "+thisquery.match(regexB));
-    if(thisquery.match(regexA) === null || thisquery.match(regexB).length != thisquery.match(regexA).length ){ 
-      //docLog('either regexA match is null, or regexB match count not equal to regexA match count: '+thisquery.match(regexA).toString());
-      alertMe(_r("Every book indicator must be followed by a valid chapter indicator.",locale));
-    }
-    var validBookIndex = parseInt(isValidBook(thisbook));
-    //docLog(validBookIndex);
-    if(validBookIndex != -1){
-      //we can remove book from query now
-      thisquery = thisquery.replace(thisbook,'');
-      if(thisquery.indexOf('.') != -1){
-        if(thisquery.indexOf(',') == -1 || thisquery.indexOf(',') > thisquery.indexOf('.') ){ //if there is no comma, or the comma comes after the period
-          alertMe(_r("You cannot use a period if you haven't first used a comma.",locale)+'<'+thisquery+'>');
-          return false;
-        }
-        var count1 = 0;
-        var count2 = 0;
-        for(var i1=0; i1<thisquery.length; count1+=+(','===thisquery[i1++]));          
-        for(var i2=0; i2<thisquery.length; count2+=+('.'===thisquery[i2++]));
-        if(count1 > count2 ){ 
-          alertMe(_r("You cannot have more commas than you have periods.",locale)+'<'+thisquery+'>');
-          return false;
-        }
-        if(thisquery.match(/[^0-9](?=([1-9][0-9]{0,2}\.[1-9][0-9]{0,2}))/g) === null || thisquery.match(/[^0-9](?=([1-9][0-9]{0,2}\.[1-9][0-9]{0,2}))/g).length != thisquery.match(/\./g).length){ 
-          alertMe(_r("Every period must be preceded and followed by a number having from one to three digits of which the first digit cannot be 0.",locale)+'<'+thisquery+'>');
-          return false;
-        }
-        var re = /[^0-9](?=([1-9][0-9]{0,2}\.[1-9][0-9]{0,2}))/g; 
-        var m;        
-        while ((m = re.exec(thisquery)) != null) {
-          if (m.index === re.lastIndex) {
-            re.lastIndex++;
-          }
-          // View your result using the m-variable.
-          // eg m[0] etc.
-          var ints = m[1].split('.');
-          if(parseInt(ints[0]) >= parseInt(ints[1])){
-            var str = _r("the values chained by the dot must be consecutive, instead {0} >= {1} in the expression <{2}>");
-            str = str.format(ints[0],ints[1],m[1]);
-            alertMe("ERROR in query <"+thisquery+">: "+str);
-          }          
-        }
-      }
-      
-      if(thisquery.indexOf(',') != -1){
-        if(thisquery.match(/[1-9][0-9]{0,2}\,[1-9][0-9]{0,2}/g) === null || thisquery.match(/[1-9][0-9]{0,2}\,[1-9][0-9]{0,2}/g).length != thisquery.match(/\,/g).length){ 
-          alertMe(_r("Every comma must be preceded and followed by a number having from one to three digits of which the first digit cannot be 0.",locale)+'<'+thisquery+'>');
-          return false;
-        }
-        else{ 
-          // let's check the validity of the chapter numbers against the version indexes
-          var regex = /([1-9][0-9]{0,2})\,/g;
-          var match;
-          var matches = [];
-          while(match = regex.exec(thisquery)){
-            matches.push(match[1]); //0=whole match,1=first capturing group
-          }
-          //docLog(JSON.stringify(matches));
-          var myidx = validBookIndex+1;
-          for(var k in matches){ //for each chapter captured in the querystring
-            for(var j in indexes){ //for each version in the indexes
-              //docLog(JSON.stringify(indexes[j]["book_num"]));
-              //docLog(myidx);
-              var bookidx = indexes[j]["book_num"].indexOf(myidx);
-              //docLog(bookidx);
-              var chapter_limit = indexes[j]["chapter_limit"][bookidx];
-              if(matches[k]>chapter_limit){
-                msg = _r('A chapter in the query is out of bounds: there is no chapter <{0}> in <{1}> in the requested version <{2}>, the last possible chapter is {3}',locale);
-                alertMe(msg.format(matches[k],thisbook,j,chapter_limit));
-                return false;
-              }
-            }
-          }
-          
-          var commacount = thisquery.match(/,/g).length;
-          if(commacount>1){
-            if(thisquery.indexOf('-')==-1){ alertMe(_r('You cannot have more than one colon and not have a dash!',locale)+' <'+thisquery+'>'); return false; }
-            var parts = thisquery.split('-');
-            if(parts.length != 2){ alertMe(_r('You seem to have a malformed querystring, there should be only one dash.',locale)+' <'+thisquery+'>'); return false; }
-            for(var p in parts){
-              var pp = parts[p].split(',').map(parseInt); //pp[0]=chapter, pp[1]=verse
-              for(var j in indexes){ //for each version in the indexes
-                //docLog(JSON.stringify(indexes[j]["book_num"]));
-                //docLog(myidx);
-                var bookidx = indexes[j]["book_num"].indexOf(myidx);
-                //docLog(bookidx);
-                var chapters_verselimit = indexes[j]["verse_limit"][bookidx];
-                var verselimit = parseInt(chapters_verselimit[pp[0]-1]);
-                if(pp[1]>verselimit){
-                  msg = _r('A verse in the query is out of bounds: there is no verse <{0}> in <{1}> chapter <{2}> in the requested version <{3}>, the last possible verse is {4}',locale); 
-                  alertMe(msg.format(pp[1],thisbook,pp[0],j,verselimit));
-                  return false;
-                }
-              }              
-            }
-          }
-          else if(commacount==1){
-            var parts = thisquery.split(',');//parts[0]=chapter
-            if(parts[1].indexOf('-')!=-1){
-              //docLog('we have a dash in '+thisquery);
-              if(thisquery.match(/[,\.][1-9][0-9]{0,2}\-([1-9][0-9]{0,2})/)!==null){
-                //docLog('we have a dash which is preceded by a comma or dot construct');
-                var match;
-                var matches = [];
-                var regex = /[,\.][1-9][0-9]{0,2}\-([1-9][0-9]{0,2})/g;
-                while(match = regex.exec(thisquery)){
-                  matches.push(match[1]);
-                }
-                var highverse = parseInt(matches.pop());
-                //docLog(highverse);
-                for(var j in indexes){ //for each version in the indexes
-                  //docLog(JSON.stringify(indexes[j]["book_num"]));
-                  //docLog(myidx);
-                  var bookidx = indexes[j]["book_num"].indexOf(myidx);
-                  //docLog(bookidx);
-                  var chapters_verselimit = indexes[j]["verse_limit"][bookidx];
-                  var verselimit = parseInt(chapters_verselimit[parseInt(parts[0])-1]);
-                  if(highverse>verselimit){
-                    msg = _r('A verse in the query is out of bounds: there is no verse <{0}> in <{1}> chapter <{2}> in the requested version <{3}>, the last possible verse is {4}',locale);
-                    alertMe(msg.format(highverse,thisbook,parts[0],j,verselimit));
-                    return false;
-                  }
-                }                
-              }
-            }else{
-              var regex = /,([1-9][0-9]{0,2})/;
-              var match = thisquery.match(regex);
-              if(match!==null){
-                var highverse = parseInt(match[1]);
-                for(var j in indexes){
-                  var bookidx = indexes[j]["book_num"].indexOf(myidx);
-                  var chapters_verselimit = indexes[j]["verse_limit"][bookidx];
-                  var verselimit = parseInt(chapters_verselimit[parseInt(parts[0])-1]);
-                  if(highverse>verselimit){
-                    msg = _r('A verse in the query is out of bounds: there is no verse <{0}> in <{1}> chapter <{2}> in the requested version <{3}>, the last possible verse is {4}',locale);
-                    alertMe(msg.format(highverse,thisbook,parts[0],j,verselimit));
-                    return false;
-                  }
-                }                
-              }
-            }
-            var regex = /\.([1-9][0-9]{0,2})$/g;
-            var match;
-            var matches = [];
-            while(match = regex.exec(parts[1])){
-              matches.push(match[1]);
-            }
-            if(matches.length>0){
-              var highverse = parseInt(matches.pop());
-              for(var j in indexes){
-                var bookidx = indexes[j]["book_num"].indexOf(myidx);
-                var chapters_verselimit = indexes[j]["verse_limit"][bookidx];
-                var verselimit = parseInt(chapters_verselimit[parseInt(parts[0])-1]);
-                if(highverse>verselimit){
-                  msg = _r('A verse in the query is out of bounds: there is no verse <{0}> in <{1}> chapter <{2}> in the requested version <{3}>, the last possible verse is {4}',locale);
-                  alertMe(msg.format(highverse,thisbook,parts[0],j,verselimit));
-                  return false;
-                } //end if from line 357
-              } //end for from line 353
-            } //end if from line 351
-          } //end elseif from line 300
-        } //end else from line 253
-      }else{ //end if from line 248 
-        var chapters = thisquery.split('-'); //if there is no dash, this will result in a single chapter; otherwise in multiple chapters
-        for(var z in chapters){
-          for(var j in indexes){ //for each version in the indexes
-            var bookidx = indexes[j]["book_num"].indexOf(validBookIndex+1);
-            var chapter_limit = indexes[j]["chapter_limit"][bookidx];
-            if(parseInt(chapters[z])>chapter_limit){
-              msg = _r('A chapter in the query is out of bounds: there is no chapter <{0}> in <{1}> in the requested version <{2}>, the last possible chapter is {3}',locale);
-              alertMe(msg.format(chapters[z],thisbook,j,chapter_limit));
-              return false;
-            }
-          }          
-        }
-      } // end else from line 366
-      
-      if(thisquery.indexOf('-') != -1){
-        if(thisquery.match(/\-/g).length > 1 && (thisquery.match(/\./) === null || thisquery.match(/\-/g).length-1 > thisquery.match(/\./g).length)){ 
-          alertMe(_r("You cannot have more than one dash in the query if there are not at least as many commas minus one.",locale)+'<'+thisquery+'>');
-          return false;
-        }
-        if(thisquery.match(/[1-9][0-9]{0,2}\-[1-9][0-9]{0,2}/g) === null || thisquery.match(/[1-9][0-9]{0,2}\-[1-9][0-9]{0,2}/g).length != thisquery.match(/\-/g).length){ 
-          alertMe(_r("Every dash must be preceded and followed by a number having from one to three digits of which the first digit cannot be 0.",locale)+'<'+thisquery+'>');
-          return false;
-        }
-        if(thisquery.match(/\-[1-9][0-9]{0,2}\,/) !== null && (thisquery.match(/\,[1-9][0-9]{0,2}\-/) === null || thisquery.match(/(?=\,[1-9][0-9]{0,2}\-)/g).length > thisquery.match(/(?=\-[1-9][0-9]{0,2}\,)/g).length ) ){ 
-          alertMe(_r("If a dash is followed by a comma construct, then it must also be preceded by a comma construct.",locale)+'<'+thisquery+'>');
-          return false;
-        }
-      }      
-      return thisbook;      
-    }else{
-      //docLog('Uh oh, book was not recognized as valid.');
-      alertMe(_r("The query does not have a valid book or book abbreviation: ",locale)+'<'+thisquery+'>');  
-      return false;
-    }                
-  }
-  else{
-    //docLog("could not recognize book!");
-    if(thisquery.match(/^[1-9][0-9]{0,2}/) === null){
-      alertMe(_r("A query that doesn't start with a book indicator must however start with a valid chapter indicator!",locale)+'<'+thisquery+'>');
-      return false;
-    }
-  }
-  return thisbook;
-}
-
-
-/* Seems like it's never actually used, but it might come in handy */
-function deleteScriptProps(){
-  let scriptProperties = PropertiesService.getScriptProperties();
-  scriptProperties.deleteAllProperties();
-}
-
 function setScriptProps(){
-  let scriptProperties = PropertiesService.getScriptProperties();
-  var props = {};      
-  var metadata = getMetaData({"query":"biblebooks"});
-  if(metadata !== false){
-    if(metadata.hasOwnProperty("results")){
-      var biblebooks = metadata.results;
-      //docLog('Received biblebooks data from server: '+biblebooks);
-      for(var i in biblebooks){
-        var biblebooks_str = JSON.stringify(biblebooks[i]);
-        var usrprop = "biblebooks"+i;
-        props[usrprop] = biblebooks_str;
-      }
-    }
-    if(metadata.hasOwnProperty("languages")){
-      var languages = metadata.languages.map(function(str){ return toProperCase(str); });
-      var languages_str = JSON.stringify(languages);
-      props["languages"] = languages_str;
-    }
-    //docLog(Object.keys(prop).length+' properties about to be set.');
-  }
-  metadata = getMetaData({"query":"bibleversions"});
-  var versionsabbrev = [];
-  if(metadata !== false){
-    if(metadata.hasOwnProperty("validversions_fullname")){
-      var bibleversions = metadata.validversions_fullname;
-      versionsabbrev = Object.keys(bibleversions);
-      var bibleversions_str = JSON.stringify(bibleversions);
-      props["versions"] = bibleversions_str;
-    }
-  }
-  if(versionsabbrev.length>0){
-    var versionsstr = versionsabbrev.join(',');
-    metadata = getMetaData({"query":"versionindex","versions":versionsstr});
-    if(metadata !== false){
-      if(metadata.hasOwnProperty("indexes")){
-        for(var versabbr in metadata.indexes){
-          var temp = {};
-          temp.book_num = metadata["indexes"][versabbr]["book_num"];
-          temp.chapter_limit = metadata["indexes"][versabbr]["chapter_limit"];
-          temp.verse_limit = metadata["indexes"][versabbr]["verse_limit"];
-          var versionindex_str = JSON.stringify(temp);
-          props[versabbr+"IDX"] = versionindex_str;
-        }
-      }
-    }
-  }
-  scriptProperties.setProperties(props);      
+  let books = apiFetch_('metadata/biblebooks');
+  let versions = books.ok ? apiFetch_('metadata/bibleversions') : books;
+  if(!versions.ok){ throw new Error(versions.message); }
+  let props = {};
+  books.json.results.forEach((book,i) => { props["biblebooks"+i] = JSON.stringify(book); });
+  props["languages"] = JSON.stringify(books.json.languages.map(str => toProperCase(str)));
+  props["versions"] = JSON.stringify(versions.json.validversions_fullname);
+  props["metadatasource"] = ENDPOINTURL;
+  PropertiesService.getScriptProperties().setProperties(props);
+}
+
+/*
+ * Function ensureScriptProps
+ * The cache is filled on first use, and again when the add-on moves to another server
+ */
+function ensureScriptProps(){
+  if(PropertiesService.getScriptProperties().getProperty("metadatasource") !== ENDPOINTURL){ setScriptProps(); }
 }
 
 function refreshData(){
-  setScriptProps();
+  try{ setScriptProps(); }
+  catch(e){ alertMe(e.message); } //and show what we have
   let locale = 'en';
   try{ locale = getUserLocale(); }
   catch(e){ alertMe("Error: " + e.message + "\r\nFile: " + e.fileName + "\r\nLine: " + e.lineNumber); }
@@ -523,34 +151,6 @@ function refreshData(){
       .setSandboxMode(HtmlService.SandboxMode.IFRAME);
   DocumentApp.getUi().showModalDialog(evaluated, __('Impostazioni',locale));
 }
-/*
-function testProps(){
-  var userProperties = PropertiesService.getScriptProperties();
-  //if(userProperties.getProperty("biblebooks0")===null){}
-  var usrProps = userProperties.getProperties();
-  if(Object.keys(usrProps).length>0){
-    for(var i in usrProps){
-      //docLog(i+': '+usrProps[i]);
-    }
-  }else{
-    //docLog("There isn't a single property set here.");
-  }
-}
-*/
-
-// First, checks if it isn't implemented yet.
-if (!String.prototype.format) {
-  String.prototype.format = function() {
-    var args = arguments;
-    return this.replace(/{(\d+)}/g, function(match, number) { 
-      return typeof args[number] != 'undefined'
-        ? args[number]
-        : match
-      ;
-    });
-  };
-}
-
 Object.size = function(obj) {
     var size = 0, key;
     for (key in obj) {

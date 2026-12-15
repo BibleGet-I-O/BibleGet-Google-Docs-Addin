@@ -32,6 +32,18 @@ If you have any feedback for bugs that you may have found in the BibleGet I/O se
 
 _______
 
+## DEVELOPMENT
+
+The add-on talks to version 4 of the BibleGet API, at the address in `ENDPOINTURL` (`Code.gs`): the development server `https://query.bibleget.io/dev/` until v4 is released, then `https://query.bibleget.io/v4/`.
+
+The API needs a key. In the Apps Script editor, go to Project settings > Script properties and add `CLIENT_KEY`, with a `google-docs` client key issued by the same server. Never commit it. With it the add-on registers each Google user on first use, and keeps that user's token in their user properties (`Api.gs`).
+
+Run the tests with Node 22 or later, with no dependencies to install: `node --test`. They use stand-ins for the Apps Script services, so also try a change in a real document.
+
+To release: set `ENDPOINTURL`, replace `CLIENT_KEY` if the server changed, and increase `VERSION`.
+
+_______
+
 ## POST-INSTALL TIP
 
 Insert a quote from the Bible into your document. First set your preferred styles using “Add-ons > BibleGet I/O > Settings”, then go to “Add-ons > BibleGet I/O > Start” where you can type in your desired scripture reference and click on “Get”. The text of the Bible quote will be injected into your document at the current cursor position with the preferred stylings you set previously.

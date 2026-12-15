@@ -8,10 +8,7 @@
   catch(e){ alertMe("Error: " + e.message + "\r\nFile: " + e.fileName + "\r\nLine: " + e.lineNumber); }
   
   var scriptProperties = PropertiesService.getScriptProperties();
-  if(scriptProperties.getProperty("languages")===null || scriptProperties.getProperty("versions")===null){
-    //consoleLog('now setting properties from Settings.html');
-    setScriptProps();
-  }
+  ensureScriptProps();
   
   var propLangs = scriptProperties.getProperty("languages");
   //consoleLog(propLangs);

@@ -1,0 +1,261 @@
+// Runs the add-on's .gs files in Node with stand-ins for the Apps Script services: node --test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import crypto from 'node:crypto';
+
+const root = new URL('../', import.meta.url);
+const FILES = ['Api.gs', 'Code.gs', 'Processing.gs', 'internationalization.gs'];
+
+class Store {
+    constructor(data = {}) { this.data = { ...data }; }
+    getProperty(key) { return this.data[key] ?? null; }
+    getProperties() { return { ...this.data }; }
+    getKeys() { return Object.keys(this.data); }
+    setProperty(key, value) { this.data[key] = String(value); }
+    setProperties(props) { for (const [k, v] of Object.entries(props)) { this.data[k] = String(v); } }
+    deleteProperty(key) { delete this.data[key]; }
+    deleteAllProperties() { this.data = {}; }
+}
+
+/** An add-on whose server answers with handler(url, options) => {code, body, headers}. */
+export function addon(handler, { user = {}, script = { CLIENT_KEY: 'client-key' } } = {}) {
+    const env = { calls: [], alerts: [], mails: [], user: new Store(user), script: new Store(script), paragraphs: [], dialogs: [] };
+    const text = (par, content) => {
+        const run = { text: content, style: {} };
+        par.runs.push(run);
+        const ref = new Proxy({}, { get: (_, name) => (value) => { run.style[String(name).slice(3)] = value; return ref; } });
+        return ref;
+    };
+    const paragraph = () => {
+        const par = { runs: [], indent: 0 };
+        return Object.assign(par, {
+            appendText: (content) => text(par, content),
+            setIndentStart: (value) => { par.indent = value; },
+            ...Object.fromEntries(['setLineSpacing', 'setIndentFirstLine', 'setIndentEnd', 'setAttributes', 'setAlignment'].map((n) => [n, () => {}]))
+        });
+    };
+    const names = new Proxy({}, { get: (_, name) => name });
+    const output = { setWidth: () => output, setHeight: () => output, setSandboxMode: () => output, setTitle: () => output };
+    const context = vm.createContext({
+        console: { log() {}, error() {} },
+        PropertiesService: { getUserProperties: () => env.user, getScriptProperties: () => env.script },
+        LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+        Utilities: { getUuid: () => crypto.randomUUID() },
+        Session: { getActiveUserLocale: () => 'en' },
+        MailApp: { sendEmail: (mail) => env.mails.push(mail) },
+        HtmlService: {
+            SandboxMode: {},
+            createTemplateFromFile: () => { const t = { evaluate: () => output }; env.dialogs.push(t); return t; }
+        },
+        DocumentApp: {
+            Attribute: names, TextAlignment: names, HorizontalAlignment: names,
+            getUi: () => ({ alert: (message) => env.alerts.push(message), showModalDialog() {}, showSidebar() {} }),
+            getActiveDocument: () => ({
+                getBody: () => ({ getChildIndex: () => 0, insertParagraph: () => { const p = paragraph(); env.paragraphs.push(p); return p; } }),
+                getCursor: () => ({ getElement: () => ({ getType: () => 'PARAGRAPH' }) })
+            })
+        },
+        UrlFetchApp: {
+            fetch(url, options) {
+                env.calls.push({ url, ...options });
+                const { code = 200, body = {}, headers = {} } = handler(url, options);
+                return { getResponseCode: () => code, getContentText: () => (typeof body === 'string' ? body : JSON.stringify(body)), getHeaders: () => headers };
+            }
+        }
+    });
+    for (const file of FILES) { vm.runInContext(fs.readFileSync(new URL(file, root), 'utf8'), context, { filename: file }); }
+    env.run = (code) => vm.runInContext(code, context);
+    env.call = (name, ...args) => { context.__args = args; return vm.runInContext(`${name}(...__args)`, context); };
+    env.base = env.run('ENDPOINTURL');
+    env.version = env.run('String(VERSION)');
+    return env;
+}
+
+const isRegistration = (url) => url.endsWith('/installations');
+const quote = { results: [], errors: [], notices: [], info: {} };
+/** A server that registers, issuing token-1, token-2, …, and gives data to the newest token only. */
+function server(data = quote) {
+    let issued = 0;
+    const handler = (url, options) => {
+        if (isRegistration(url)) { return { code: ++issued === 1 ? 201 : 200, body: { token: `token-${issued}` } }; }
+        return options.headers['X-Api-Key'] === `token-${issued}` ? { body: data } : { code: 401, body: { detail: 'no' } };
+    };
+    return handler;
+}
+const stored = (env) => JSON.parse(env.user.getProperty('Installation'));
+const ask = (env, query = 'Jn3,16') => env.call('fetchData', { query, version: 'NABRE', preferorigin: 'GREEK' });
+
+test('the first request registers the user, and the next ones use the stored token', () => {
+    const env = addon(server());
+    assert.deepEqual({ ...ask(env) }.errors.length, 0);
+    ask(env);
+    assert.deepEqual(env.calls.map((c) => isRegistration(c.url)), [true, false, false]);
+    assert.equal(env.calls[0].headers['X-Api-Key'], 'client-key');
+    const body = JSON.parse(env.calls[0].payload);
+    assert.match(body.install_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.equal(body.plugin_version, env.version);
+    assert.equal(env.calls[2].headers['X-Api-Key'], 'token-1');
+});
+
+test('the reference is sent as the user wrote it', () => {
+    const env = addon(server());
+    ask(env, 'Sal 113B (115), 3; Jn 3:16');
+    assert.equal(env.calls[1].url, env.base + 'quote');
+    assert.deepEqual({ ...env.calls[1].payload }, { query: 'Sal 113B (115), 3; Jn 3:16', version: 'NABRE', return: 'json', text_tradition: 'GREEK' });
+});
+
+test('a refused token is replaced once, with the same install id', () => {
+    const env = addon(server());
+    ask(env);
+    const before = stored(env);
+    env.user.setProperty('Installation', JSON.stringify({ ...before, token: 'stale' }));
+    assert.notEqual(ask(env), false);
+    assert.equal(stored(env).installId, before.installId);
+    assert.equal(stored(env).token, 'token-2');
+});
+
+test('a server that refuses every token does not cause a loop', () => {
+    const env = addon((url) => (isRegistration(url) ? { code: 201, body: { token: crypto.randomUUID() } } : { code: 401 }));
+    assert.equal(ask(env), false);
+    assert.equal(env.calls.length, 4);
+    assert.equal(env.alerts.length, 1);
+});
+
+test('a revoked installation registers again with a new install id', () => {
+    const ids = [];
+    const env = addon((url, options) => {
+        if (!isRegistration(url)) { return { body: quote }; }
+        ids.push(JSON.parse(options.payload).install_id);
+        return ids.length === 1 ? { code: 403 } : { code: 201, body: { token: 'new' } };
+    });
+    assert.notEqual(ask(env), false);
+    assert.notEqual(ids[0], ids[1]);
+    assert.equal(stored(env).installId, ids[1]);
+});
+
+test('an installation on another server is not used', () => {
+    const env = addon(server(), { user: { Installation: JSON.stringify({ base: 'https://elsewhere/', installId: 'x', token: 't', version: '51' }) } });
+    ask(env);
+    assert.ok(isRegistration(env.calls[0].url));
+    assert.notEqual(stored(env).installId, 'x');
+});
+
+test('a new version registers again, and keeps the old token if it cannot', () => {
+    const old = { installId: crypto.randomUUID(), token: 'old', version: '1' };
+    const first = addon(server());
+    first.user.setProperty('Installation', JSON.stringify({ ...old, base: first.base }));
+    ask(first);
+    assert.deepEqual([stored(first).version, stored(first).installId], [first.version, old.installId]);
+
+    const second = addon((url) => (isRegistration(url) ? { code: 429 } : { body: quote }));
+    second.user.setProperty('Installation', JSON.stringify({ ...old, base: second.base }));
+    assert.notEqual(ask(second), false);
+    assert.equal(second.calls[1].headers['X-Api-Key'], 'old');
+});
+
+test('failures tell the user what to do', () => {
+    const answer = (reply) => { const env = addon((url) => (isRegistration(url) ? { code: 201, body: { token: 't' } } : reply)); assert.equal(ask(env), false); return env.alerts; };
+    assert.deepEqual(answer({ code: 422, body: { detail: 'Mixed notations' } }), ['Mixed notations']);
+    assert.match(answer({ code: 429, headers: { 'Retry-After': '90' } })[0], /2 minute/);
+    assert.match(answer({ code: 500, body: '<html>' })[0], /response 500/);
+    const noKey = addon(server(), { script: {} });
+    assert.equal(ask(noKey), false);
+    assert.equal(noKey.calls.length, 0);
+    assert.match(noKey.alerts[0], /no client key/);
+});
+
+test('the token never reaches the UI, and survives a reset of the preferences', () => {
+    const env = addon(server());
+    env.call('setDefaultUserProperties');
+    ask(env);
+    assert.equal(JSON.stringify(env.call('getUserProperties', true)).includes('token-1'), false);
+    assert.equal(JSON.stringify(env.call('getUserProperties')).includes('token-1'), false);
+    assert.equal(env.call('getUserProperty', 'Installation'), null);
+    env.call('setUserProperty', 'Bad', '{');
+    env.call('getUserProperties', true); // mails its debug information
+    assert.equal(env.mails.length, 1);
+    assert.equal(JSON.stringify([env.mails, env.alerts]).includes('token-1'), false);
+    env.call('resetUserProperties');
+    assert.equal(env.user.getProperty('Bad'), null);
+    assert.equal(stored(env).token, 'token-1');
+    env.user.setProperty('Interlinea', '1'); // a preference of an old version: all are cleaned up
+    env.call('setDefaultUserProperties');
+    assert.equal(env.user.getProperty('Interlinea'), null);
+    assert.equal(stored(env).token, 'token-1');
+});
+
+test('the metadata is cached, refreshed when the server changes, and leaves the client key', () => {
+    const env = addon((url) => {
+        if (isRegistration(url)) { return { code: 201, body: { token: 't' } }; }
+        return { body: url.endsWith('biblebooks') ? { results: Array.from({ length: 73 }, (_, i) => [[`Book ${i + 1}`, `B${i + 1}`]]), languages: ['ENGLISH'] } : { validversions_fullname: { NABRE: 'New American|2011|en' } } };
+    }, { script: { CLIENT_KEY: 'client-key', biblebooks0: '"from v3"', versions: '{}' } });
+    assert.equal(env.call('getLocalizedBookNames', 'en').biblebooks[22], 'Book 23');
+    env.call('getLocalizedBookNames', 'en');
+    assert.equal(env.calls.length, 3);
+    assert.equal(env.script.getProperty('CLIENT_KEY'), 'client-key');
+});
+
+test('a keyword search uses the v4 route', () => {
+    const env = addon(server({ results: [{}], info: {} }));
+    env.call('fetchSearchResults', { keyword: 'pane & vino', version: 'CEI2008', exactmatch: true });
+    assert.equal(env.calls[1].url, env.base + 'search/keyword?keyword=pane%20%26%20vino&version=CEI2008&match=exact&return=json');
+    assert.equal(env.dialogs.length, 1);
+});
+
+// ---- the document
+
+const verse = (number, text, more = {}) => ({ book: 'Psalms', bookabbrev: 'Ps', booknum: 5, univbooknum: '23', chapter: 1, verse: number, verse_segment: null, verse_label: null, version: 'X', originalquery: 'Ps1', text, ...more });
+function insert(rows, prefs = {}) {
+    const env = addon(server());
+    env.call('setDefaultUserProperties');
+    for (const [group, values] of Object.entries(prefs)) { env.user.setProperty(group, JSON.stringify({ ...JSON.parse(env.user.getProperty(group)), ...values })); }
+    env.call('docInsert', { results: rows });
+    env.lines = env.paragraphs.map((p) => p.runs.map((r) => r.text).join(''));
+    return env;
+}
+
+test('a lettered verse and a printed label keep the number the edition prints', () => {
+    const { lines } = insert([verse('4', 'one', { verse_segment: 'a' }), verse('4', 'two', { verse_segment: 'b' }), verse('5', 'three', { verse_label: '12:1' }), verse('6', 'four', { verse_label: '' }), verse('7', '')]);
+    assert.equal(lines.at(-1), ' 4a one 4b two 12:1 threefour 7 ');
+});
+
+test('no words are lost in formatted lines, whatever tags they have', () => {
+    const { paragraphs } = insert([verse('1', 'A psalm of <i>David</i>.\n<pof>The L<sm>ORD</sm> is <i>my</i> <sup>a</sup>shepherd;</pof>\n<poil>I <i>l<sm>ack</sm></i> nothing.</poil>\n<po3>third</po3><bq>quoted</bq>')]);
+    const runs = paragraphs.flatMap((p) => p.runs);
+    assert.equal(runs.map((r) => r.text).join('').replace(/\s+/g, ' ').trim(), 'XPsalms 1 1 A psalm of David. The LORD is my ashepherd;I lack nothing.thirdquoted');
+    const style = (text) => runs.find((r) => r.text === text).style;
+    assert.equal(style('my').Italic, true);
+    assert.equal(style('ORD').FontSize, 9);
+    assert.equal(style('a').TextAlignment, 'SUPERSCRIPT');
+    assert.deepEqual([style('ack').Italic, style('ack').FontSize], [true, 9]);
+    assert.equal(style(' is ').Italic, false);
+});
+
+test('each line of poetry is a paragraph', () => {
+    const { lines } = insert([verse('1', '<pof>a</pof>\n<poi>b</poi>'), verse('2', '<po>c</po>')]);
+    assert.deepEqual(lines.slice(2), [' 1 \ta', 'b', ' 2 \tc']);
+});
+
+test('without the formatting of the version there are no tags', () => {
+    const { lines } = insert([verse('1', '<pof>The L<sm>ORD</sm>, <i>my</i></pof>\n<bq>b</bq>')], { ParagraphStyles: { NOVERSIONFORMATTING: true } });
+    assert.equal(lines.at(-1).replace(/\s+/g, ' '), ' 1 The LORD, my b ');
+});
+
+test("the book's name in the user's language does not depend on the order of the edition", () => {
+    const env = addon(server());
+    env.script.setProperties({ metadatasource: env.base, languages: '["English"]', ...Object.fromEntries(Array.from({ length: 73 }, (_, i) => [`biblebooks${i}`, JSON.stringify([[`Book ${i + 1}`, `B${i + 1}`]])])) });
+    env.call('setDefaultUserProperties');
+    env.user.setProperty('LayoutPrefs', JSON.stringify({ ...JSON.parse(env.user.getProperty('LayoutPrefs')), BOOKCHAPTERFORMAT: 1 }));
+    env.call('docInsert', { results: [verse('1', 'x')] });
+    assert.equal(env.paragraphs[1].runs[0].text, 'Book 23 1');
+});
+
+test('the full reference in the heading has no leftover of the chapter', () => {
+    const heading = (originalquery) => insert([verse('3', 'x', { originalquery })], { LayoutPrefs: { BOOKCHAPTERFULLQUERY: true } }).lines[1];
+    assert.equal(heading('Ps113b,3-4'), 'Psalms 1,3-4');
+    assert.equal(heading('Sal113b(115),3'), 'Psalms 1,3');
+    assert.equal(heading('115(113b),3'), 'Psalms 1,3');
+    assert.equal(heading('1Cor13,4'), 'Psalms 1,4');
+});

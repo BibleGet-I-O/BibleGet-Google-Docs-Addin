@@ -214,6 +214,11 @@
                     else {
                         numResultsStr = '<?!=__('There are {n} results for the keyword {k} in the version {v}, ordered by relevance (exact matches first).',locale)?>';
                     }
+                    //a copyrighted edition gives only its first verses
+                    let matches = ($searchresults.info.CAPPED || {})[$searchresults.info.version];
+                    if (matches) {
+                        jQuery('#searchResultsInfo').after(jQuery('<div>').text("<?!=__('The publisher allows only {n} verses in one request: {t} verses match.',locale)?>".formatUnicorn({ n: $searchresults.results.length, t: matches })));
+                    }
                     jQuery('#searchResultsInfo').html(numResultsStr.formatUnicorn({ n: '<b>' + $searchresults.results.length + '</b>', k: '<b>' + $searchresults.info.keyword + '</b>', v: '<b>' + $searchresults.info.version + '</b>' }));
                     for (let $result of $searchresults.results) {
                         jQuery("#SearchResultsTable tbody").append('<tr><td><button class="action gapp-addon"><i class="material-icons md-18">save_alt</i><?!=__('Insert',locale)?></button><input type="hidden" class="searchResultJSON" value="' + encodeURIComponent(JSON.stringify($result)) + '" /></td><td>' + bibleBooksL10n.biblebooks[parseInt($result.univbooknum) - 1].split('|')[0] + ' ' + $result.chapter + ':' + $result.verse + '</td><td>' + addMark($result.text, [$searchresults.info.keyword, stripDiacritics($searchresults.info.keyword)]) + '</td></tr>');
@@ -391,7 +396,7 @@
 
         if ($searchresultsOrderedByReference.hasOwnProperty("results") && typeof $searchresultsOrderedByReference.results === 'object') {
             if ($searchresultsOrderedByReference.results.length > 1) {
-                $searchresultsOrderedByReference.results.sort(function (a, b) { return a.booknum - b.booknum; });
+                $searchresultsOrderedByReference.results.sort(function (a, b) { return a.canonical_order - b.canonical_order; });
             }
         }
         google.script.run.withSuccessHandler(populateTable).getLocalizedBookNames(locale);

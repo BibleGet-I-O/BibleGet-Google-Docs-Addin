@@ -11,10 +11,9 @@ const ADDONSTATE = {
 //const CURRENTSTATE = ADDONSTATE.DEVELOPMENT; //make sure to switch to PRODUCTION before publishing!
 const CURRENTSTATE = ADDONSTATE.PRODUCTION;
 
-const REQUESTPARAMS = {"rettype":"json","appid":"googledocs"};
-const ENDPOINTURL = "https://query.bibleget.io/v3/";
-const ENDPOINTURLMETADATA = "https://query.bibleget.io/v3/metadata.php";
-const ENDPOINTURLSEARCH = "https://query.bibleget.io/v3/search.php";
+//The BibleGet API: the development server until v4 is released, then change it to "https://query.bibleget.io/v4/".
+//The client key in the script properties must come from the same server. See Api.gs.
+const ENDPOINTURL = "https://query.bibleget.io/dev/";
 const SETTINGSWINDOW = { HEIGHT: 580, WIDTH: 900 };
 
 let AUTHMODE = null;
@@ -364,7 +363,7 @@ function setDefaultUserProperties(){
       || usrProperties.hasOwnProperty('InterfaceInCM')
       || usrProperties.hasOwnProperty('BookChapterFullQuery')
       ){
-      propsService.deleteAllProperties();
+      deleteUserPreferences_(propsService);
     }
     
     let checkedUserProperties = {};
@@ -455,6 +454,7 @@ function getUserProperties(nostringify=false){
   if(propsService !== null){
     let userProperties = propsService.getProperties();
     let currentProperties = {};
+    delete userProperties[INSTALLATIONPROP]; //the token must not reach the UI, nor the debug mail below
     for(let [key, value] of Object.entries(userProperties)){
       if(CURRENTSTATE === ADDONSTATE.DEVELOPMENT && nostringify===true){ consoleLog('function getUserProperties will parse = ' + key + ' from saved user properties, with value ['+ (typeof value) +']: ' +value); }    
       if(nostringify){
@@ -536,6 +536,7 @@ function setUserProperty(propKey,propVal){
   * Get User Property choosing whether to return a string or an object
   */
 function getUserProperty(propKey,nostringify=false){
+  if(propKey === INSTALLATIONPROP){ return null; } //not for the UI
   let userProperties = PropertiesService.getUserProperties();
   let userProp = (nostringify ? JSON.parse(userProperties.getProperty(propKey)) : userProperties.getProperty(propKey));
   //consoleLog(userProp);
@@ -547,7 +548,7 @@ function resetUserProperties(nostringify=false){
   try{ locale = getUserLocale(); }
   catch(e){ alertMe("Error: " + e.message + "\r\nFile: " + e.fileName + "\r\nLine: " + e.lineNumber); }
   let userProperties = PropertiesService.getUserProperties();
-  userProperties.deleteAllProperties();
+  deleteUserPreferences_(userProperties);
   //when we set the properties in the properties service, they must be stringified
   //so here we don't pass in any nostringify boolean, it must be false (or empty)
   //nostringify=false = stringify=true, values that are obj's will be stringified
@@ -581,67 +582,34 @@ function sendMail(txt) {
    });
 }
 
-//Function fetchData @ used in SidebarJS and in other scripts here in Code.gs (which are called from SidebarJS), to communicate with the BibleGet endpoints
+//Function fetchData @ used in SidebarJS to get Bible quotes. The API reads the references, in any notation it supports.
+//returns the parsed response, or false after telling the user what went wrong
 function fetchData(request){
   let {query,version,preferorigin} = request;
-  let {rettype,appid} = REQUESTPARAMS;
-  let payload = {'query':query,'version':version,'return':rettype,'appid':appid,'pluginversion':VERSION,'preferorigin':preferorigin};
-  try{
-    var response = UrlFetchApp.fetch(ENDPOINTURL,{'method':'post','payload':payload});
-    var responsecode = response.getResponseCode();
-    if(responsecode==200){
-      //consoleLog("Response code was 200.");
-      let content = response.getContentText();
-      //consoleLog("Contents:");
-      //consoleLog(content);
-      return content;
-    }
-    else{
-      alertMe('BIBLEGET SERVER ERROR (response '+responsecode+'). Please wait a few minutes and try again.');
-    }
-  }catch(e){
-    alertMe('ERROR in communication with BibleGet Server. Please wait a few minutes and try again. ('+e.message+')');
+  let answer = apiFetch_('quote',{method:'post', params:{'query':query,'version':version,'return':'json','text_tradition':preferorigin}});
+  if(!answer.ok){
+    alertMe(answer.message);
     return false;
   }
+  return answer.json;
 }
 
 function fetchSearchResults(request){
-  let {query,version,keyword,exactmatch} = request;
-  let {rettype,appid} = REQUESTPARAMS;
-  let payload = {'query':query,'version':version,'exactmatch':exactmatch,'return':rettype,'appid':appid,'pluginversion':VERSION,'keyword':keyword};
+  let {version,keyword,exactmatch} = request;
   let locale = "en";
   try{ locale = getUserLocale(); }
   catch(e){ alertMe("Error: " + e.message + "\r\nFile: " + e.fileName + "\r\nLine: " + e.lineNumber); }
-  //consoleLog(payload);
-  //consoleLog(ENDPOINTURLSEARCH);
-  try{
-    var response = UrlFetchApp.fetch(ENDPOINTURLSEARCH,{'method':'post','payload':payload});
-    var responsecode = response.getResponseCode();
-    if(responsecode==200){
-      //consoleLog("Response code was 200.");
-      let content = response.getContentText("UTF-8"),
-          contentObj;
-      try{ 
-        contentObj = JSON.parse(content); 
-        if(contentObj.hasOwnProperty('results') && contentObj.results.length === 0){
-          alertMe(__('There were no results for the keyword {k} in the version {v}',locale).formatUnicorn({k:contentObj.info.keyword,v:contentObj.info.version}) );
-        }
-        else{
-          openSearchResults(content);
-        }
-      }
-      catch(e){ alertMe("Error: " + e.message + "\r\nFile: " + e.fileName + "\r\nLine: " + e.lineNumber); }
-      //consoleLog("Contents:");
-      //consoleLog(content);
-    }
-    else{
-      alertMe('BIBLEGET SERVER ERROR (response '+responsecode+'). Please wait a few minutes and try again.');
-    }
-  }catch(e){
-    alertMe('ERROR in communication with BibleGet Server. Please wait a few minutes and try again. ('+e.message+')');
+  let answer = apiFetch_('search/keyword',{params:{'keyword':keyword,'version':version,'match':(exactmatch ? 'exact' : 'fulltext'),'return':'json'}});
+  if(!answer.ok){
+    alertMe(answer.message);
     return false;
   }
-  
+  if(answer.json.results.length === 0){
+    alertMe(__('There were no results for the keyword {k} in the version {v}',locale).formatUnicorn({k:keyword,v:version}) );
+  }
+  else{
+    openSearchResults(JSON.stringify(answer.json));
+  }
 }
 
 //Function getUserLocale @ used in pretty much every UI in order to determine the Docs interface locale
@@ -754,7 +722,9 @@ function docInsert(json){
   
   for(var i=0;i<verses.length;i++){
     
-    verses[i].verse = parseInt(verses[i].verse);
+    let verseLabel = getVerseLabel_(verses[i]);
+    //a lettered verse (Gen 2:4a and 4b) is a verse of its own
+    verses[i].verse = parseInt(verses[i].verse) + (verses[i].verse_segment || '');
     verses[i].chapter = parseInt(verses[i].chapter);
     //verses[i].partialverse_isdescr = parseInt(verses.partialverse_isdescr);
     //docLog("initial value of newelement >> "+JSON.stringify(newelement));
@@ -828,10 +798,10 @@ function docInsert(json){
       let bkChStr;
       switch(BibleGetProperties.LayoutPrefs.BOOKCHAPTERFORMAT){
         case BGET.FORMAT.USERLANG:
-          bkChStr = BibleGetGlobal.l10n.biblebooks[verses[i].booknum] + " " + verses[i].chapter;
+          bkChStr = BibleGetGlobal.l10n.biblebooks[parseInt(verses[i].univbooknum) - 1] + " " + verses[i].chapter;
           break;
         case BGET.FORMAT.USERLANGABBREV:
-          bkChStr = BibleGetGlobal.l10n.abbreviations[verses[i].booknum] + " " + verses[i].chapter;
+          bkChStr = BibleGetGlobal.l10n.abbreviations[parseInt(verses[i].univbooknum) - 1] + " " + verses[i].chapter;
           break;
         case BGET.FORMAT.BIBLELANG:
           bkChStr = verses[i].book + " " + verses[i].chapter;
@@ -844,8 +814,8 @@ function docInsert(json){
       if(BibleGetProperties.LayoutPrefs.BOOKCHAPTERFULLQUERY){
         //retrieve the orginal query from originalquery property in the json response received
         let origQuery = verses[i].originalquery; //we need to remove the book name and chapter from this query
-        let regexA = hackRegex(/^[1-3]{0,1}((\p{L}\p{M}*)+)[1-9][0-9]{0,2}/); //match book and chapter
-        let regexB = hackRegex(/^[1-9][0-9]{0,2}/);                           //sometimes we will only have chapter and no book
+        let regexA = hackRegex(/^[1-3]{0,1}((\p{L}\p{M}*)+)[1-9][0-9]{0,2}[aAbB]?(\([1-9][0-9]{0,2}[aAbB]?\))?/); //match book and chapter, with a psalm's half and other number (113b(115))
+        let regexB = hackRegex(/^[1-9][0-9]{0,2}[aAbB]?(\([1-9][0-9]{0,2}[aAbB]?\))?/); //sometimes we will only have chapter and no book
         if(verses[i].originalquery.match(regexA) === null){
           bkChStr += verses[i].originalquery.replace(regexB,'');
         }else{
@@ -912,8 +882,8 @@ function docInsert(json){
         BibleGetGlobal = createNewPar(BibleGetGlobal,BibleGetProperties);
         BibleGetGlobal.currentPar.setAlignment(BibleGetProperties.ParagraphStyles.PARAGRAPHALIGN);
       }
-      if(BibleGetProperties.LayoutPrefs.SHOWVERSENUMBERS === BGET.VISIBILITY.SHOW){
-        let versenum = BibleGetGlobal.currentPar.appendText(" " + verses[i].verse + " ");
+      if(BibleGetProperties.LayoutPrefs.SHOWVERSENUMBERS === BGET.VISIBILITY.SHOW && verseLabel !== ''){
+        let versenum = BibleGetGlobal.currentPar.appendText(" " + verseLabel + " ");
         setTextStyles(versenum,BibleGetProperties,BGET.PTYPE.VERSENUMBER);
       }
     }
@@ -923,8 +893,11 @@ function docInsert(json){
     //var partial = element.appendText(" " + verses[i].partialverse + " ");
     //partial.setBold(false).setItalic(true).setFontSize(6).setForegroundColor("#FF0000");
     
+    //the edition prints the number of this verse without text
+    if(!verses[i].text){ continue; }
+    
     //before appending the verse text, we need to parse it to see if it contains special markup
-    if(/<[\/]{0,1}(?:sm|po|speaker|i|pr)[f|l|s|i]{0,1}[f|l]{0,1}>/.test(verses[i].text)){
+    if(ANYTAG.test(verses[i].text)){
       //consoleLog("looks like we have special formatting that we have to deal with in this verse... {"+verses[i].text+"}");      
       //We replace newline or carriage return characters with a blank space in any case
       verses[i].text = verses[i].text.replace(/(\r\n|\n|\r)/gm," "); 
@@ -934,11 +907,7 @@ function docInsert(json){
       //However we will not deal with it in a special way if the user has chosen to override the special formatting
       if(BibleGetProperties.ParagraphStyles.NOVERSIONFORMATTING){
         //if user preferences ask to override version formatting, we just need to remove the formatting tags from the text
-        //We will first remove line breaks, operating on a multiline level, so that we have a single line of text to work with
-        verses[i].text = verses[i].text.replace(/<[\/]{0,1}(?:po|speaker|i|pr)[f|l|s|i]{0,1}[f|l]{0,1}>/g," "); //replace tags (whether opening or closing tags) with a blank space
-        verses[i].text = verses[i].text.replace(/<[\/]{0,1}sm>/g,""); //replace <sm> tags whether opening or closing
-        //I had to do the <sm> tag separately because it was not always being removed. However I have a theory that this is because of recursiveness
-        //when you have nested tags. We should do a recursive check for tags within tags.
+        verses[i].text = verses[i].text.replace(LINETAG,' ').replace(INLINETAG,'');
         //Now we're ready to append the text to the paragraph
         let versetext = BibleGetGlobal.currentPar.appendText(verses[i].text);
         setTextStyles(versetext,BibleGetProperties,BGET.PTYPE.VERSETEXT);
@@ -1127,228 +1096,87 @@ function setTextStyles(text,BGProperties,ptype){
 
 
 /**********************************************************
- * FUNCTIONS THAT PROCESS THE BIBLE QUOTES IN JSON FORMAT *
- * THAT HAVE SPECIAL TAGS IN THE CASE OF NABRE VERSION    *
+ * FUNCTIONS THAT PROCESS THE FORMATTING TAGS IN THE TEXT *
+ * OF A VERSE                                             *
  **********************************************************/
 
-function doNestedTagStuff(nestedTagObj,thisPar,BGProperties){
-  //consoleLog("We have a nested tag, and we should have extracted it's parts: ");
-  //consoleLog("speakerTagBefore = {"+speakerTagBefore+"}, speakerTagContents = {"+speakerTagContents+"}, speakerTagAfter = {"+speakerTagAfter+"}");
-  let textReference;
-  if(nestedTagObj.Before != ""){
-    textReference = thisPar.appendText(nestedTagObj.Before);
-    //consoleLog("we have now appended speakerTagBefore");
-    setTextStyles(textReference,BGProperties,BGET.PTYPE.VERSETEXT);
-  }
-    
-  switch(nestedTagObj.Tag){
-    case 'speaker':
-      //consoleLog("we have now appended speakerTagContents");
-      textReference = thisPar.appendText(" "+nestedTagObj.Contents+" ");
-      textReference.setBold(true).setItalic(false).setUnderline(false).setStrikethrough(false).setFontSize(BGProperties.VerseTextStyles.FONT_SIZE).setForegroundColor("#000000").setBackgroundColor("#9A9A9A").setTextAlignment(BGProperties.VerseTextStyles.VALIGN);
-      break;
-    case 'sm':
-      textReference = thisPar.appendText(nestedTagObj.Contents);
-      let smallCapsFontSize = Math.round(BGProperties.VerseTextStyles.FONT_SIZE - (BGProperties.VerseTextStyles.FONT_SIZE * .15));
-      textReference.setFontSize(smallCapsFontSize);
-  }
-  
-  if(nestedTagObj.After != ""){
-    textReference = thisPar.appendText(nestedTagObj.After);
-    //consoleLog("we have now appended speakerTagAfter");
-    setTextStyles(textReference,BGProperties,BGET.PTYPE.VERSETEXT);
-  }
+//The API's text has these tags only, always closed and properly nested: a line tag wraps a line (of poetry, or of a
+//block quotation), and an inline tag wraps words, inside a line tag or outside of it
+const LINETAGS = 'pof|pos|po|pol|poi|poif|poil|po3|po3l|bq|bqf|bql|pr';
+const INLINETAGS = 'sm|i|sup|speaker';
+const LINETAG = new RegExp('</?(?:'+LINETAGS+')>','g');
+const INLINETAG = new RegExp('</?(?:'+INLINETAGS+')>','g');
+const ANYTAG = new RegExp('</?(?:'+LINETAGS+'|'+INLINETAGS+')>'); //not global: test() on a global regex remembers its position
+
+//The number that the edition prints beside a verse: '4', '4a', '12:1', or '' when it prints none
+function getVerseLabel_(verse){
+  if(typeof verse.verse_label === 'string'){ return verse.verse_label; }
+  return parseInt(verse.verse) + (verse.verse_segment || '');
 }
 
-function getNestedTagObj(formattingTagContents){
-  let remainingText = formattingTagContents,
-      NABREfmt = /(.*?)<((sm|po|speaker|i|pr)[f|l|s|i|3]{0,1}[f|l]{0,1})>(.*?)<\/\2>/g,
-      NABREfmtMatch,
-      nestedTagObj = {"Before":"","Contents":"","After":"","Tag":""};
-  
-  while((NABREfmtMatch = NABREfmt.exec(formattingTagContents)) != null){
-    if(NABREfmtMatch[2] != null && NABREfmtMatch[2] != ""){
-      //Let's record which tag we're dealing with
-      nestedTagObj.Tag = NABREfmtMatch[2];
-      //consoleLog("Now extracting parts from the nested tag, whether <speaker> or other...");
-      
-      if(NABREfmtMatch[1] != null && NABREfmtMatch[1] != ""){
-        nestedTagObj.Before = NABREfmtMatch[1];
-        //consoleLog("nestedTagObj.Before = {"+nestedTagObj.Before+"}");
-        
-        remainingText = remainingText.replace(nestedTagObj.Before, "");
-      }
-      
-      nestedTagObj.Contents = NABREfmtMatch[4];
-      //consoleLog("nestedTagObj.Contents = {"+nestedTagObj.Contents+"}");
-      
-      nestedTagObj.After = remainingText.replace("<"+nestedTagObj.Tag+">"+nestedTagObj.Contents+"</"+nestedTagObj.Tag+">", "");
-      //consoleLog("nestedTagObj.After = {"+nestedTagObj.After+"}");
+//Appends text that may have inline tags, also one inside another, to a paragraph
+function appendInlineText_(text,thisPar,BGProperties){
+  let open = [],
+      styles = BGProperties.VerseTextStyles;
+  for(let part of text.split(new RegExp('(</?(?:'+INLINETAGS+')>)'))){
+    if(part === ''){ continue; }
+    if(/^<\/(?:sm|i|sup|speaker)>$/.test(part)){ open.pop(); continue; }
+    if(/^<(?:sm|i|sup|speaker)>$/.test(part)){ open.push(part.slice(1,-1)); continue; }
+    let textReference = thisPar.appendText(open.includes('speaker') ? " "+part+" " : part);
+    setTextStyles(textReference,BGProperties,BGET.PTYPE.VERSETEXT);
+    if(open.includes('speaker')){
+      textReference.setBold(true).setItalic(false).setUnderline(false).setStrikethrough(false).setForegroundColor("#000000").setBackgroundColor("#9A9A9A");
     }
+    if(open.includes('sm')){ textReference.setFontSize(Math.round(styles.FONT_SIZE * .85)); }
+    if(open.includes('i')){ textReference.setItalic(true); }
+    if(open.includes('sup')){ textReference.setTextAlignment(DocumentApp.TextAlignment.SUPERSCRIPT); }
   }
-  return nestedTagObj;
 }
 
 function formatSections(thistext,BibleGetProperties,newelement,BibleGetGlobal){
-  //otherwise we have to divide the text into sections and format each section accordingly...
-  let NABREfmt = /(.*?)<((sm|po|speaker|i|pr)[f|l|s|i|3]{0,1}[f|l]{0,1})>(.*?)<\/\2>/g,
-  //consoleLog(verses[i].text);
-      NABREfmtMatch,
-      lastNABREfmtMatch,
-      remainingText = thistext,
-      NABREpar;
+  let lineRegex = new RegExp('<('+LINETAGS+')>(.*?)</\\1>','g'),
+      position = 0,
+      match;
   
-  //consoleLog("NOVERSIONFORMATTING=false, now extracting regex groups...");
-  //consoleLog(NABREfmtMatch);
-  //NABREfmtMatch = NABREfmt.exec(remainingText);
-  //docLog("we are now in the formatSections function...");
-  
-  while((NABREfmtMatch = NABREfmt.exec(thistext)) !== null){
-    consoleLog("we have a regex match in the text {"+thistext+"}");
-    //consoleLog(NABREfmtMatch);
-    
-    lastNABREfmtMatch = NABREfmtMatch;
-    // matched text: match[0]
-    // match start: match.index
-    // capturing group n: match[n]
-    if(NABREfmtMatch[1] !== null && NABREfmtMatch[1] !== ""){
-      consoleLog("We have some normal text before special formatted text in this verse: {" + NABREfmtMatch[1] + "}");
-      //this is normal text so we simply append it to our paragraph and apply usual styles, and remove it from the text we are matching against
-      let versetext = BibleGetGlobal.currentPar.appendText(NABREfmtMatch[1]);
-      setTextStyles(versetext,BibleGetProperties,BGET.PTYPE.VERSETEXT);
-      remainingText = remainingText.replace(NABREfmtMatch[1],"");
-      
-      //NABREfmtMatch[2] matches the opening tag; we will create a new paragraph if it's any tag besided "sm" or "i" (what about speaker tags?)
-      if(NABREfmtMatch[2] !== "sm" && NABREfmtMatch[2] !== "i" && NABREfmtMatch[2] !== "pr"){
-        BibleGetGlobal = createNewPar(BibleGetGlobal,BibleGetProperties);
-        BibleGetGlobal.currentPar.setAlignment(BibleGetProperties.ParagraphStyles.PARAGRAPHALIGN);
-      }
+  while((match = lineRegex.exec(thistext)) !== null){
+    let [whole,tag,contents] = match,
+        textBefore = thistext.slice(position,match.index),
+        hasTextBefore = textBefore.trim() !== '';
+    position = match.index + whole.length;
+    if(hasTextBefore){
+      appendInlineText_(textBefore,BibleGetGlobal.currentPar,BibleGetProperties);
     }
-    //NABREfmtMatch[4] matches the contents between the opening and closing tag
-    if(NABREfmtMatch[4] !== null && NABREfmtMatch[4] !== ""){
-      let formattingTagContents = NABREfmtMatch[4].trim(),
-      //consoleLog("{"+formattingTagContents+"}");      
-      //check for nested speaker tags!
-          nestedTag = false,
-          nestedTagObj = {"Before":"","Contents":"","After":"","Tag":""},
-          nabreStyleText;
-      
-      if(/<[\/]{0,1}(?:sm|po|speaker|i|pr)[f|l|s|i]{0,1}[f|l]{0,1}>/.test(formattingTagContents)){
-        nestedTag = true;
-        nestedTagObj = getNestedTagObj(formattingTagContents);                
-      }
-      
-      //NABREfmtMatch[2] matches the opening tag
-      switch(NABREfmtMatch[2]){
-        case "pof":
-        case "pos":
-        case "po":
-        case "pol":
-          BibleGetGlobal.iterateNewPar = true;
-          //create a new paragraph only if it's not the start of a new verse, or if it is the start of a new verse but it's also the first verse with special formatting and without any normal text at the start
-          if(!newelement.newverse || ((NABREfmtMatch[1] == "" || NABREfmtMatch[1] == null) && BibleGetGlobal.firstFmtVerse)){ // 
-            if(!newelement.newverse){consoleLog("case pof|pos|po|pol and not the start of a new verse... creating paragraph... <"+formattingTagContents+">");}
-            else{consoleLog("case pof|pos|po|pol and is start of a new verse but is also the first verse with special formatting... creating paragraph... <"+formattingTagContents+">");}
-            BibleGetGlobal = createNewPar(BibleGetGlobal,BibleGetProperties);
-            BibleGetGlobal.currentPar.setAlignment(BibleGetProperties.ParagraphStyles.PARAGRAPHALIGN);
-            
-            if(BibleGetGlobal.firstFmtVerse){ BibleGetGlobal.firstFmtVerse = false; }
-            newelement.newverse = false;
-          }
-          // because if it is the start of a new verse, we probably already have a new paragraph
-          else{
-            BibleGetGlobal.currentPar.setIndentStart(BibleGetProperties.ParagraphStyles.LEFTINDENT+(7.2*2));
-            BibleGetGlobal.currentPar.appendText("\t");
-            newelement.newverse = false;
-          }
-          
-          if(nestedTag){
-            doNestedTagStuff(nestedTagObj,BibleGetGlobal.currentPar,BibleGetProperties);
-            nestedTag = false;
-          }
-          else{
-            nabreStyleText = BibleGetGlobal.currentPar.appendText(formattingTagContents);
-            setTextStyles(nabreStyleText,BibleGetProperties,BGET.PTYPE.VERSETEXT);
-          }
-          break;
-        case "poif":
-        case "poi":
-        case "poil":
-          BibleGetGlobal.iterateNewPar = true;
-          // create a new paragraph only if it's not the start of a new verse
-          if(!newelement.newverse){
-            //consoleLog("not the start of a new verse, so creating a new paragraph... <"+formattingTagContents+">");
-            BibleGetGlobal = createNewPar(BibleGetGlobal,BibleGetProperties);
-            BibleGetGlobal.currentPar.setAlignment(BibleGetProperties.ParagraphStyles.PARAGRAPHALIGN);
-          }
-          // because if it is the start of a new verse we probably already have a new paragraph
-          else{
-            BibleGetGlobal.currentPar.setIndentStart(BibleGetProperties.ParagraphStyles.LEFTINDENT+(7.2*3));
-            BibleGetGlobal.currentPar.appendText("\t");
-            newelement.newverse = false;
-          }                      
-          if(nestedTag){
-            doNestedTagStuff(nestedTagObj,BibleGetGlobal.currentPar,BibleGetProperties);
-            nestedTag = false;
-          }
-          else{
-            nabreStyleText = BibleGetGlobal.currentPar.appendText(formattingTagContents);
-            setTextStyles(nabreStyleText,BibleGetProperties,BGET.PTYPE.VERSETEXT);
-          }                    
-          break;
-        case "sm":
-          consoleLog('we apparently have an <sm> tag to deal with');
-          BibleGetGlobal.iterateNewPar = false;
-          //if(NABREpar != null){
-          let smText = BibleGetGlobal.currentPar.appendText(formattingTagContents);
-          //}else{
-          //  var smText = newPar.appendText(formattingTagContents);
-          //}
-          let smallCapsFontSize = Math.round(BibleGetProperties.VerseTextStyles.FONT_SIZE - (BibleGetProperties.VerseTextStyles.FONT_SIZE * .15));
-          smText.setFontSize(smallCapsFontSize);
-          break;
-        case "speaker":
-          BibleGetGlobal.iterateNewPar = false;
-          //if(NABREpar != null){
-          let spkText = BibleGetGlobal.currentPar.appendText(formattingTagContents);
-          //}else{
-          //  var smText = newPar.appendText(formattingTagContents);
-          //}
-          spkText.setBackgroundColor("#6A6A6A").setTextAlignment(BibleGetProperties.VerseTextStyles.ALIGN);
-          break;
-        case "i":
-          BibleGetGlobal.iterateNewPar = false;
-          let italicText = BibleGetGlobal.currentPar.appendText(formattingTagContents);
-          italicText.setItalic(true);
-          break;
-        case "pr":
-          //don't do anything, we don't need this information. 
-          //It means "paragraph align right" and usually contains 'selah' in the psalms
-          //which was probably an indication useful during liturgy while praying the psalms,
-          //so not technically a part of the verse text itself.
-      }
-      remainingText = remainingText.replace("<"+NABREfmtMatch[2]+">"+NABREfmtMatch[4]+"</"+NABREfmtMatch[2]+">", ""); 
-      //consoleLog("remainingText: {"+remainingText+"}");
-    }              
     
+    //"pr" means "paragraph align right" and usually contains 'selah' in the psalms, which was probably an indication 
+    //useful while praying the psalms, so not technically a part of the verse text itself: we leave it out
+    if(tag === 'pr'){ continue; }
+    
+    BibleGetGlobal.iterateNewPar = true;
+    let isFirstLevel = /^(?:po|pof|pos|pol|bq|bqf|bql)$/.test(tag),
+        //the first formatted verse after a verse in prose starts on a new line, with its number at the end of the line before
+        followsProse = isFirstLevel && !hasTextBefore && BibleGetGlobal.firstFmtVerse;
+    //a line starts a new paragraph, unless it starts the verse: then we already have one
+    if(hasTextBefore || !newelement.newverse || followsProse){
+      BibleGetGlobal = createNewPar(BibleGetGlobal,BibleGetProperties);
+      BibleGetGlobal.currentPar.setAlignment(BibleGetProperties.ParagraphStyles.PARAGRAPHALIGN);
+      if(isFirstLevel){ BibleGetGlobal.firstFmtVerse = false; }
+    }
+    if(newelement.newverse && !followsProse){
+      let level = isFirstLevel ? 2 : (tag.startsWith('po3') ? 4 : 3);
+      BibleGetGlobal.currentPar.setIndentStart(BibleGetProperties.ParagraphStyles.LEFTINDENT+(7.2*level));
+      BibleGetGlobal.currentPar.appendText("\t");
+    }
+    newelement.newverse = false;
+    appendInlineText_(contents.trim(),BibleGetGlobal.currentPar,BibleGetProperties);
   }
   
-  //consoleLog("remainingText = {"+remainingText+"}");
-  /*
-  if(lastNABREfmtMatch[2]=="pol" || lastNABREfmtMatch[2]=="poil"){
-  newPar = body.insertParagraph(++idx, "");
-  newPar.setAlignment(DocumentApp.HorizontalAlignment.JUSTIFY);
-  newPar.setLineSpacing(linespacing);
-  newPar.setIndentFirstLine(LEFTINDENT);
-  newPar.setIndentStart(LEFTINDENT);
-  currentPar = newPar;
-  }
-  */
-  /*else*/ 
-  
-  if(remainingText != ""){ //lastNABREfmtMatch[2]=="sm" && 
-    let lastText = BibleGetGlobal.currentPar.appendText(remainingText);
-    setTextStyles(lastText,BibleGetProperties,BGET.PTYPE.VERSETEXT);
+  let textAfter = thistext.slice(position);
+  if(textAfter !== '' && (position === 0 || textAfter.trim() !== '')){
+    if(position === 0){ //a verse in prose
+      BibleGetGlobal.iterateNewPar = false;
+      BibleGetGlobal.firstFmtVerse = true;
+    }
+    appendInlineText_(textAfter,BibleGetGlobal.currentPar,BibleGetProperties);
   }
   
   return BibleGetGlobal;
@@ -1384,10 +1212,7 @@ function getLocalizedBookNames(locale){
   let biblebooks = [];
   let abbreviations = [];
   let scriptProperties = PropertiesService.getScriptProperties();
-  if(scriptProperties.getProperty("biblebooks0")===null){
-    //docLog('biblebooks not yet defined in script properties, now retrieving from server');
-    setScriptProps();
-  }
+  ensureScriptProps();
   let scrptProps = scriptProperties.getProperties();
   let languages = JSON.parse(scrptProps["languages"]);
   //Logger.log(languages);

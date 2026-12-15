@@ -31,20 +31,6 @@ var __ = function(str,ling){
         return str;
       }
     },
-    _r = function(str,ling){
-      if(errormessages.hasOwnProperty(str)){ 
-        if(errormessages[str].hasOwnProperty(ling) && errormessages[str][ling] != ""){
-          return errormessages[str][ling]; 
-        }
-        else if(errormessages[str].hasOwnProperty("en")){
-          return errormessages[str].en;
-        }
-        else{
-          return str;
-        }
-      } 
-      else{ return str; }      
-    },
     translatables = {
       //TEMPLATE: "":{"en":"","it":"","es":"","fr":"","de":"", "pt":""},
       "Start":{"en":"Start","it":"Avvia","es":"Inicia","fr":"Lance","de":"Starten","pt":"Inicia"},
@@ -457,13 +443,13 @@ var __ = function(str,ling){
         "de":"Ich kann eine leere Abfrage nicht senden.",
         "pt":""
       },
-      "Mixed notations have been detected. Please use either colon notation (Jn 3:16) or comma notation (Jn 3,16).":{
-        "en":"Mixed notations have been detected. Please use either colon notation (Jn 3:16) or comma notation (Jn 3,16).",
-        "it":"Sono state rilevate notazioni miste. Si prega di utilizzare o la notazione con i due punti (Gv 3:16), o la notazione con la virgola (Gv 3,16).",
-        "es":"Se han detectado notaciones mixtas. Por favor, utilice o la notación con dos puntos (Jn 3:16), o la notación con coma (Jn 3,16).",
-        "fr":"Des notations mixtes ont été détectées. Veuillez utiliser soit la notation avec deux-points (Jn 3:16), soit la notation avec virgule (Jn 3,16).",
-        "de":"Gemischte Notationen wurden erkannt. Bitte verwenden Sie entweder die Doppelpunkt-Notation (Joh 3:16) oder die Komma-Notation (Joh 3,16).",
-        "pt":"Foram detectadas notações mistas. Por favor, utilize ou a notação com dois-pontos (Jo 3:16), ou a notação com vírgula (Jo 3,16)."
+      "The publisher allows only {n} verses in one request: {t} verses match.":{
+        "en":"The publisher allows only {n} verses in one request: {t} verses match.",
+        "it":"L'editore consente solo {n} versetti per richiesta: i versetti trovati sono {t}.",
+        "es":"El editor permite solo {n} versículos por solicitud: los versículos encontrados son {t}.",
+        "fr":"L'éditeur n'autorise que {n} versets par requête : {t} versets correspondent.",
+        "de":"Der Verlag erlaubt nur {n} Verse pro Anfrage: {t} Verse wurden gefunden.",
+        "pt":"O editor permite apenas {n} versículos por pedido: foram encontrados {t} versículos."
       },
       "When doing a search by keyword, you cannot select more than one version":{
         "en":"When doing a search by keyword, you cannot select more than one version",
@@ -520,136 +506,6 @@ var __ = function(str,ling){
         "fr":"Pas autorisé",
         "de":"Nicht genehmigt",
         "pt":"Não autorizado"
-      }
-    },
-    errormessages = {
-      "There must be a valid book indicator at the start of the query.":{
-        "en":"There must be a valid book indicator at the start of the query.",
-        "it":"Ci deve essere una valida indicazione di libro all'inizio della query.",
-        "es":"Tiene que haber una indicación válida del libro en el inicio de la consulta.",
-        "fr":"Il doit y avoir une indication valable de la livre au début de la requête.",
-        "de":"Es muss eine gültige Anzeige des Buches zu Beginn der Abfrage sein.",
-        "pt":"Deve haver um indicador de livro válido no início da consulta."
-      },
-      "Every book indicator must be followed by a valid chapter indicator.":{
-        "en":"Every book indicator must be followed by a valid chapter indicator.",
-        "it":"Ogni indicatore di libro deve essere seguito da un valido indicatore di capitolo.",
-        "es":"Cada indicador de libro debe ser seguido por un indicador del capítulo válido.",
-        "fr":"Chaque indicateur de livre doit être suivi par un indicateur de chapitre valide.",
-        "de":"Jedes Buch-Indikator muss durch eine gültige Kapitel-Indikator folgen.",
-        "pt":"Todo indicador de livro deve ser seguido por um indicador de capítulo válido."
-      },
-      "The query does not have a valid book or book abbreviation: ":{
-        "en":"The query does not have a valid book or book abbreviation: ",
-        "it":"La richiesta non contiene un libro valido oppure una valida abbreviazione di libro: ",
-        "es":"La consulta no contiene un libro válido o una abreviatura de libro válida: ",
-        "fr":"La requête ne contient pas un livre ou une abréviation de livre valide: ",
-        "de":"Die Abfrage enthält keine gültige Buch oder eine gültige Abkürzung Buch enthalten: ",
-        "pt":"A consulta não possui um livro ou abreviação de livro válido: "
-      },
-      "A query that doesn't start with a book indicator must however start with a valid chapter indicator!":{
-        "en":"A query that doesn't start with a book indicator must however start with a valid chapter indicator!",
-        "it":"Una richiesta che non inizia con un indicatore di libro deve però iniziare con un indicatore di capitolo valido!",
-        "es":"Sin embargo, una consulta que no se inicia con un indicador de libro debe comenzar con un indicador de capítulo válido!",
-        "fr":"Une requête qui ne commence pas par un indicateur du livre doit cependant commencer avec un indicateur de chapitre valide!",
-        "de":"Eine Abfrage, die nicht mit einem Buch-Anzeige wird anfangen müssen jedoch mit einer gültigen Kapitel Anzeige beginnen!",
-        "pt":"Uma consulta que não começa com um indicador de livro deve, no entanto, começar com um indicador de capítulo válido!"
-      },
-      "You cannot use a period if you haven't first used a comma.":{
-        "en":"You cannot use a period if you haven't first used a comma.",
-        "it":"Non puoi utilizzare un punto senza prima utilizzare una virgola.",
-        "es":"No se puede utilizar un punto, si no se ha utilizado primeramente una coma.",
-        "fr":"Vous ne pouvez pas utiliser un point, si vous ne avez pas utilisé d'abord une virgule.",
-        "de":"Sie können nicht einen Punkt, wenn Sie nicht zuerst ein Komma verwendet haben.",
-        "pt":"Você não pode usar um ponto se não tiver usado uma vírgula."
-      },
-      "You cannot have more commas than you have periods.":{
-        "en":"You cannot have more commas than you have periods.",
-        "it":"Non si possono avere più virgole che punti.",
-        "es":"No se puede tener más comas que puntos.",
-        "fr":"Vous ne pouvez pas avoir plus de virgules que vous avez des points.",
-        "de":"Sie können nicht mehr Kommas haben als Sie Punkten haben.",
-        "pt":"Você não pode ter mais vírgulas do que pontos."
-      },
-      "Every period must be preceded and followed by a number having from one to three digits of which the first digit cannot be 0.":{
-        "en":"Every period must be preceded and followed by a number having from one to three digits of which the first digit cannot be 0.",
-        "it":"Ogni punto deve essere preceduto e seguito da un numero composto da una a tre cifre di cui la prima cifra non può essere 0.",
-        "es":"Cada punto debe estar precedido y seguido de un número que tiene de uno a tres dígitos de los cuales el primer dígito no puede ser 0.",
-        "fr":"Chaque point doit être précédée et suivie d'un nombre ayant une à trois chiffres dont le premier chiffre ne peut pas être 0.",
-        "de":"Jede Punkt ist durch eine Zahl mit einer bis drei Stellen, von denen die erste Ziffer nicht 0 sein kann vorausgehen und folgen.",
-        "pt":"Todo período deve ser precedido e seguido por um número com um a três dígitos, dos quais o primeiro dígito não pode ser 0."
-      },
-      "Every comma must be preceded and followed by a number having from one to three digits of which the first digit cannot be 0.":{
-        "en":"Every comma must be preceded and followed by a number having from one to three digits of which the first digit cannot be 0.",
-        "it":"Ogni virgola deve essere preceduta e seguita da un numero composto da una a tre cifre di cui la prima cifra non può essere 0.",
-        "es":"Cada coma debe estar precedida y seguida de un número que tiene de uno a tres dígitos de los cuales el primer dígito no puede ser 0.",
-        "fr":"Chaque virgule doit être précédée et suivie d'un nombre ayant une à trois chiffres dont le premier chiffre ne peut pas être 0.",
-        "de":"Jede Komma ist durch eine Zahl mit einer bis drei Stellen, von denen die erste Ziffer nicht 0 sein kann vorausgehen und folgen.",
-        "pt":"Cada vírgula deve ser precedida e seguida por um número com um a três dígitos, dos quais o primeiro dígito não pode ser 0."
-      },
-      "You cannot have more than one dash in the query if there are not at least as many commas minus one.":{
-        "en":"You cannot have more than one dash in the query if there are not at least as many commas minus one.",
-        "it":"Non puoi avere più di un trattino nella query se non ci sono almeno altrettanto punti meno uno.",
-        "es":"No se puede tener más de un guión en la consulta si no hay al menos tantos puntos menos uno.",
-        "fr":"Vous ne pouvez pas avoir plus d'un trait d'union dans la requête, si il n'y a pas au moins autant de points moins un.",
-        "de":"Sie können nicht mehr als ein Bindestrich in der Abfrage, wenn es nicht mindestens so viele Punkten minus eins.",
-        "pt":"Você não pode ter mais de um traço na consulta se não houver pelo menos tantas vírgulas menos um."
-      },
-      "Every dash must be preceded and followed by a number having from one to three digits of which the first digit cannot be 0.":{
-        "en":"Every dash must be preceded and followed by a number having from one to three digits of which the first digit cannot be 0.",
-        "it":"Ogni trattino deve essere preceduto e seguito da un numero composto da una a tre cifre di cui la prima cifra non può essere 0.",
-        "es":"Cada guión debe estar precedido y seguido de un número que tiene de uno a tres dígitos de los cuales el primer dígito no puede ser 0.",
-        "fr":"Chaque trait d'unione doit être précédé et suivi d'un nombre ayant une à trois chiffres dont le premier chiffre ne peut pas être 0.",
-        "de":"Jede Bindestrich ist durch eine Zahl mit einer bis drei Stellen, von denen die erste Ziffer nicht 0 sein kann vorausgehen und folgen.",
-        "pt":"Todo traço deve ser precedido e seguido por um número com um a três dígitos, dos quais o primeiro dígito não pode ser 0."
-      },
-      "If a dash is followed by a comma construct, then it must also be preceded by a comma construct.":{
-        "en":"If a dash is followed by a comma construct, then it must also be preceded by a comma construct.",
-        "it":"Se un trattino è seguito da un costrutto con virgola, allora deve anche essere preceduto da un costrutto con virgola.",
-        "es":"Si un guión es seguido por una construcción de coma, entonces debe también estar precedido por una construcción de coma.",
-        "fr":"Si un trait d'union est suivi par une construction de virgule, il doit également être précédée d'une construction d'virgule.",
-        "de":"Wenn ein Bindestrich durch ein Komma Konstrukt gefolgt, dann muss es auch durch ein Komma Konstrukt vorangestellt werden.",
-        "pt":"Se um traço for seguido por uma construção de vírgula, também deverá ser precedido por uma construção de vírgula."
-      },
-      "A chapter in the query is out of bounds: there is no chapter <{0}> in <{1}> in the requested version <{2}>, the last possible chapter is {3}":{
-        "en":"A chapter in the query is out of bounds: there is no chapter <{0}> in <{1}> in the requested version <{2}>, the last possible chapter is {3}",
-        "it":"Un capitolo nella query non è valido: non c'è un capitolo <{0}> in <{1}> nella versione richiesta <{2}>, l'ultimo capitolo possibile è {3}",
-        "es":"Un capítulo en la consulta no es válido: no hay un capítulo <{0}> en <{1}> en la versión solicitada <{2}>, el último capítulo posible es {3}",
-        "fr":"Un chapitre dans la requête n'est pas valide: il n'ya pas un chapitre <{0}> dans <{1}> dans la version sollicité <{2}>, le dernier chapitre possible est {3}",
-        "de":"Ein Kapitel in der Abfrage ist ungültig: Es gibt nein Kapitel <{0}> in <{1}> zum der Version angefordert <{2}>, das letzte Kapitel die ist möglich, ist {3}",
-        "pt":"Um capítulo na consulta está fora dos limites: não há capítulo <{0}> em <{1}> na versão solicitada <{2}>, o último capítulo possível é {3}"
-      },
-      "You cannot have more than one colon and not have a dash!":{
-        "en":"You cannot have more than one colon and not have a dash!",
-        "it":"Non puoi avere più di una virgola e non avere un trattino!",
-        "es":"No se puede tener más de una coma y no tener un guión!",
-        "fr":"Vous ne pouvez pas avoir plus d'une virgule et ne pas avoir un trait d'union!",
-        "de":"Sie können nicht mehr als ein Komma und keinen Bindestrich!",
-        "pt":"Você não pode ter mais de um ponto e não ter um traço!"
-      },
-      "You seem to have a malformed querystring, there should be only one dash.":{
-        "en":"You seem to have a malformed querystring, there should be only one dash.",
-        "it":"La stringa della query sembra essere malformata, ci dovrebbe essere soltanto un trattino.",
-        "es":"La consulta parece estar mal formada, sólo debe haber un guión.",
-        "fr":"La requête semble être malformé, il devrait y avoir seulement un trait d'union.",
-        "de":"Die Query-String erscheint ungültiger werden, es sollte nur ein Strich sein.",
-        "pt":"Você parece ter uma string de consulta malformada, deve haver apenas um traço."
-      },
-      "A verse in the query is out of bounds: there is no verse <{0}> in <{1}> chapter <{2}> in the requested version <{3}>, the last possible verse is {4}":{
-        "en":"A verse in the query is out of bounds: there is no verse <{0}> in <{1}> chapter <{2}> in the requested version <{3}>, the last possible verse is {4}",
-        "it":"Un versetto della query non è valido: non c'è un versetto <{0}> in <{1}> capitolo <{2}> nella versione richiesta <{3}>, l'ultimo possibile versetto è {4}",
-        "es":"Un versículo de la consulta no es válido: no hay un versículo <{0}> en <{1}> capítulo <{2}> en la versión solicitada <{3}>, el último versículo que es posible es {4}",
-        "fr":"Un verset de la requête ne est pas valide: il n'ya pas un verset <{0}> dans <{1}> chapitre <{2}> dans la Version sollicité <{3}>, le dernier verset qui est possible est {4}",
-        "de":"Ein Vers der Abfrage ist ungültig: Es gibt nein Vers <{0}> in <{1}> Kapitel <{2}> zum der Version angefordert <{3}>, die letzte Strophe die ist möglich, ist <{4}>",
-        "pt":"Um verso na consulta está fora dos limites: não há verso <{0}> no <{1}> capítulo <{2}> na versão solicitada <{3}>, o último verso possível é {4}"
-      },
-      "the values chained by the dot must be consecutive, instead {0} >= {1} in the expression <{2}>":{
-        "en":"the values chained by the dot must be consecutive, instead {0} >= {1} in the expression <{2}>",
-        "it":"i valori concatenati dal punto devono essere consecutivi, invece {0} >= {1} nell'espressione <{2}>",
-        "es":"los valores encadenados por el punto deben ser consecutivos, mientras {0} >= {1} en la expresión <{2}>",
-        "fr":"les valeurs enchaînés par le point doivent être consécutives, tandis que {0}> = {1} dans l'expression <{2}>",
-        "de":"die Werte durch die Punkt-Strich müssen fortlaufend sein, anstatt {0} >= {1} in dem Ausdruck <{2}>",
-        "pt":"os valores encadeados pelo ponto devem ser consecutivos; em vez disso, {0} >= {1} na expressão <{2}>"
       }
     },
     langcodes={
