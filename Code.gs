@@ -67,9 +67,9 @@ const BGET = {
     VERSENUMBER:     3,
     VERSETEXT:       4
   },
-  PREFERORIGIN: {        //PREFER ORIGIN : most catholic editions of the Bible have texts based both on the Greek and on the Hebrew versions of the Bible
-    HEBREW:          1,  //  resulting in duplicate verses, which can be both be quoted with the same reference (e.g. Esther 1,1-10)
-    GREEK:           2   //  Even though some Catholic editions place the Greek version in separate "books", for simplicity the BibleGet project places them as quotable verses following the CEI2008 layout. This preference allows the user to define which origin to prefer (if available) when making the quote
+  PREFERORIGIN: {        //TEXTUAL TRADITION ("text_tradition" in the API; the name here is the one in the users' saved preferences)
+    HEBREW:          1,  //  Esther is the only book that editions have in both traditions, with the same references (e.g. Esther 1,1-10):
+    GREEK:           2   //  this is the one to quote. It has no effect on other books, nor on editions with one text of Esther (LUZZI)
   },
   TYPECASTING: {        //just for quality assurance and good measure, let's explicitly define typecasting of our UserProperties, don't just rely on JSON.parse
                         //this way we know that floats will be floats and ints will be ints and we don't have to worry about it every time in our code when we use the values
@@ -587,8 +587,8 @@ function sendMail(txt) {
 //Function fetchData @ gets Bible quotes. The API reads the references, in any notation it supports.
 //returns the parsed response, or false after telling the user what went wrong
 function fetchData(request){
-  let {query,version,preferorigin} = request;
-  let answer = apiFetch_('quote',{method:'post', params:{'query':query,'version':version,'return':'json','text_tradition':preferorigin}});
+  let {query,version,text_tradition} = request;
+  let answer = apiFetch_('quote',{method:'post', params:{'query':query,'version':version,'return':'json','text_tradition':text_tradition}});
   if(!answer.ok){
     alertMe(answer.message);
     return false;
@@ -905,8 +905,11 @@ function docInsert(json){
     }
     //docLog("so far so good");
     
+    //between two verses in the same paragraph: the spaces around the number, or else a space
+    let separator = ' ';
     if(newelement.newverse){
       if(BibleGetGlobal.iterateNewPar || newelement.newchapter){
+        separator = '';
         BibleGetGlobal.iterateNewPar = false;
         BibleGetGlobal = createNewPar(BibleGetGlobal,BibleGetProperties);
         BibleGetGlobal.currentPar.setAlignment(BibleGetProperties.ParagraphStyles.PARAGRAPHALIGN);
@@ -914,6 +917,7 @@ function docInsert(json){
       if(BibleGetProperties.LayoutPrefs.SHOWVERSENUMBERS === BGET.VISIBILITY.SHOW && verseLabel !== ''){
         let versenum = BibleGetGlobal.currentPar.appendText(" " + verseLabel + " ");
         setTextStyles(versenum,BibleGetProperties,BGET.PTYPE.VERSENUMBER);
+        separator = '';
       }
     }
     //docLog("so far so good");
@@ -924,6 +928,8 @@ function docInsert(json){
     
     //the edition prints the number of this verse without text
     if(!verses[i].text){ continue; }
+    //some texts start or end with a space, others don't
+    verses[i].text = verses[i].text.trim();
     
     //before appending the verse text, we need to parse it to see if it contains special markup
     if(ANYTAG.test(verses[i].text)){
@@ -936,13 +942,13 @@ function docInsert(json){
       //However we will not deal with it in a special way if the user has chosen to override the special formatting
       if(BibleGetProperties.ParagraphStyles.NOVERSIONFORMATTING){
         //if user preferences ask to override version formatting, we just need to remove the formatting tags from the text
-        verses[i].text = verses[i].text.replace(LINETAG,' ').replace(INLINETAG,'');
+        verses[i].text = verses[i].text.replace(LINETAG,' ').replace(INLINETAG,'').replace(/  +/g,' ').trim();
         //Now we're ready to append the text to the paragraph
-        let versetext = BibleGetGlobal.currentPar.appendText(verses[i].text);
+        let versetext = BibleGetGlobal.currentPar.appendText(separator + verses[i].text);
         setTextStyles(versetext,BibleGetProperties,BGET.PTYPE.VERSETEXT);
         //consoleLog("NOVERSIONFORMATTING=true, simply removing the tags. Verse text is now : <"+verses[i].text+">");  
       }else{
-        BibleGetGlobal = formatSections(verses[i].text,BibleGetProperties,newelement,BibleGetGlobal);
+        BibleGetGlobal = formatSections(separator + verses[i].text,BibleGetProperties,newelement,BibleGetGlobal);
       }
       
     }
@@ -956,7 +962,7 @@ function docInsert(json){
         verses[i].text = verses[i].text.replace(/  +/g, ' ');
       }
       BibleGetGlobal.firstFmtVerse = true;
-      let versetext = BibleGetGlobal.currentPar.appendText(verses[i].text);
+      let versetext = BibleGetGlobal.currentPar.appendText(separator + verses[i].text);
       setTextStyles(versetext,BibleGetProperties,BGET.PTYPE.VERSETEXT);
     }
   

@@ -86,78 +86,10 @@
 			padding: 12px;
 		}
 
-		/* The switch - the box around the slider */
-		.switch {
-			position: relative;
-			display: inline-block;
-			width: 60px;
-			height: 34px;
-		}
-
-		/* Hide default HTML checkbox */
-		.switch input {
-			opacity: 0;
-			width: 0;
-			height: 0;
-		}
-
-		/* The slider */
-		.slider {
-			position: absolute;
-			cursor: pointer;
-			top: 0;
-			left: 0;
-			right: 0;
-			bottom: 0;
-			background-color: #2196F3;
-			-webkit-transition: .4s;
-			transition: .4s;
-		}
-
-		.slider:before {
-			position: absolute;
-			content: "";
-			height: 26px;
-			width: 26px;
-			left: 4px;
-			bottom: 4px;
-			background-color: white;
-			-webkit-transition: .4s;
-			transition: .4s;
-		}
-
-		input:checked+.slider {
-			background-color: #2196F3;
-		}
-
-		input:focus+.slider {
-			box-shadow: 0 0 1px #2196F3;
-		}
-
-		input:checked+.slider:before {
-			-webkit-transform: translateX(26px);
-			-ms-transform: translateX(26px);
-			transform: translateX(26px);
-		}
-
-		/* Rounded sliders */
-		.slider.round {
-			border-radius: 34px;
-		}
-
-		.slider.round:before {
-			border-radius: 50%;
-		}
-
     .lbl-inline {
       max-width: 15%;
     }
 
-    .flex-center-even {
-      display: flex;
-      align-items: center;
-      justify-content: space-evenly;
-    }
 
     input[type=search] {
       max-width: 60%;
@@ -218,14 +150,17 @@ successAcctTest = function(rtrn) {
 			</div>
 		</div>
 		<div class="block form-group" style="margin-top:10px;">
-			<div class="flex-center-even form-group"
-				title="<?=__('Some books of the Bible, in Catholic versions, have two different versions of some chapters, one based on the Tanakh (Hebrew) and one based on the Septuagint (Greek). This switch will allow to choose between the two possible texts.',locale)?>">
-				<label class="gapp-addon lbl-inline"><?=__('Prefer Hebrew origin',locale)?></label>
-        <label class="switch">
-				  <input class="gapp-addon" id="bibleget-preferorigin" type="checkbox" <?if(PREFERORIGIN == BGET.PREFERORIGIN.GREEK){?>checked<?}?> />
-				  <span class="slider round"></span>
-        </label>
-				<label class="gapp-addon lbl-inline"><?=__('Prefer Greek origin',locale)?></label>
+			<div class="form-group" role="radiogroup" aria-labelledby="bibleget-tradition-label"
+				title="<?=__('Most Bible versions have the Book of Esther in two textual traditions, Hebrew and Greek; the Greek has additional verses. This choice has no effect on the other books.',locale)?>">
+				<div class="gapp-addon" id="bibleget-tradition-label" style="margin-bottom:4px;"><?=__('Textual tradition (Esther only)',locale)?></div>
+				<span style="white-space:nowrap;margin-right:12px;">
+				<input class="gapp-addon" id="bibleget-tradition-hebrew" name="bibleget-tradition" type="radio" value="HEBREW" <?if(PREFERORIGIN != BGET.PREFERORIGIN.GREEK){?>checked<?}?> />
+				<label class="gapp-addon lbl-inline" for="bibleget-tradition-hebrew"><?=__('Hebrew',locale)?></label>
+				</span>
+				<span style="white-space:nowrap;margin-right:12px;">
+				<input class="gapp-addon" id="bibleget-tradition-greek" name="bibleget-tradition" type="radio" value="GREEK" <?if(PREFERORIGIN == BGET.PREFERORIGIN.GREEK){?>checked<?}?> />
+				<label class="gapp-addon lbl-inline" for="bibleget-tradition-greek"><?=__('Greek',locale)?></label>
+				</span>
 			</div>
 		</div>
 		<div class="block form-group" style="margin-top:30px;">
@@ -278,8 +213,8 @@ successAcctTest = function(rtrn) {
 
 	<script>
 var queryServer = function(query,versions){
-  let preferorigin = $('#bibleget-preferorigin').prop('checked') ? 'GREEK' : 'HEBREW';
-  let payload = {'query':query,'version':versions.join(','),'preferorigin':preferorigin};
+  let tradition = $('input[name=bibleget-tradition]:checked').val();
+  let payload = {'query':query,'version':versions.join(','),'text_tradition':tradition};
   google.script.run.withFailureHandler(serverFailure).withSuccessHandler(parseResponse).insertQuote(payload);
 },
 serverFailure = function(error){
@@ -389,8 +324,8 @@ $(document).ready(function(){
       }
     });
 
-    $('#bibleget-preferorigin').on('click',function(){
-      LayoutPrefs.PREFERORIGIN = (this.checked ? <?!=BGET.PREFERORIGIN.GREEK?> : <?!=BGET.PREFERORIGIN.HEBREW?>);
+    $('input[name=bibleget-tradition]').on('change',function(){
+      LayoutPrefs.PREFERORIGIN = (this.value === 'GREEK' ? <?!=BGET.PREFERORIGIN.GREEK?> : <?!=BGET.PREFERORIGIN.HEBREW?>);
       google.script.run.setUserProperty("LayoutPrefs",JSON.stringify(LayoutPrefs));
     });
     
