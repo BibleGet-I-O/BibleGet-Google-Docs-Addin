@@ -54,4 +54,11 @@ If the workflow starts failing to log in, the credentials have expired or been r
 
 The push only updates the project's working code. Users keep the published version until you create a new version in Apps Script and select it in the Google Workspace Marketplace listing. See "Development" in the [README](README.md) for what to change before a release.
 
-A version is a copy of the working code at that moment, and another merge to `master` may have replaced it. After you create the version, open it in the editor's project history and check that its `Commit.gs` names the commit you mean to release. If it doesn't, don't select that version in the Marketplace.
+A version is a copy of the working code at that moment, which may no longer be the commit you tested: someone may have merged to `master`, edited the code in the editor, or re-run an older workflow. Before you select a version in the Marketplace, compare it with Git. In a separate clone, with the release commit checked out and a `.clasp.json` that has the BibleGet script ID:
+
+```sh
+clasp pull --versionNumber <version> --deleteUnusedFiles
+git status
+```
+
+`git status` must show no changes. If it does show some, run the workflow again for the release commit, create a new version and compare that one.
