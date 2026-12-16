@@ -54,7 +54,7 @@ If the workflow starts failing to log in, the credentials have expired or been r
 
 The push only updates the project's working code. Users keep the published version until you create a new version in Apps Script and select it in the Google Workspace Marketplace listing. See "Development" in the [README](README.md) for what to change before a release.
 
-A version is a copy of the working code at that moment, which may no longer be the commit you tested: someone may have merged to `master`, edited the code in the editor, or re-run an older workflow. Before you select a version in the Marketplace, compare it with Git. In a separate clone, with the release commit checked out and a `.clasp.json` that has the BibleGet script ID:
+A version is a copy of the working code at that moment, which may no longer be the commit you tested: someone may have merged to `master`, edited the code in the editor, or re-run an older workflow. Always release the newest commit of `master`, and before you select a version in the Marketplace, compare it with that commit. In a separate, up-to-date clone with `master` checked out and a `.clasp.json` that has the BibleGet script ID:
 
 ```sh
 rm -- *.gs *.html appsscript.json
@@ -66,4 +66,4 @@ cat Commit.gs
 
 The `rm` matters: clasp doesn't write files that are empty in Apps Script, so without it you would keep Git's copy and miss the difference.
 
-`git status` must show no changes. It leaves out `Commit.gs`, which Git ignores, so check that file yourself: it must hold a single comment line, naming the commit that `git rev-parse HEAD` prints. (A version created before this workflow existed has no `Commit.gs`: for those, `git status` is the whole check.) If anything differs, re-run the workflow run of the release commit from the Actions tab, create a new version and compare that one.
+`git status` must show no changes. It leaves out `Commit.gs`, which Git ignores, so check that file yourself: it must hold a single comment line, naming the commit that `git rev-parse HEAD` prints. If anything differs, re-run the newest run of the workflow from the Actions tab, create a new version and compare that one. To go back to older code, revert the changes on `master` and release that.
