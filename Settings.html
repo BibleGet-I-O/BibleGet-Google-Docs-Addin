@@ -10,11 +10,11 @@
   var scriptProperties = PropertiesService.getScriptProperties();
   ensureScriptProps();
   
-  var propLangs = scriptProperties.getProperty("languages");
+  var propLangs = scriptProperties.getProperty(CACHEPREFIX+"languages");
   //consoleLog(propLangs);
   languages = JSON.parse(propLangs);
   
-  var propVersions = scriptProperties.getProperty("versions");
+  var propVersions = scriptProperties.getProperty(CACHEPREFIX+"versions");
   //consoleLog(propVersions);
   var versions = JSON.parse(propVersions);
   

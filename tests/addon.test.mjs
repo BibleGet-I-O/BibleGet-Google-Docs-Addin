@@ -264,7 +264,7 @@ test('without the formatting of the version there are no tags', () => {
 
 test("the book's name in the user's language does not depend on the order of the edition", () => {
     const env = addon(server());
-    env.script.setProperties({ metadatasource: env.base, languages: '["English"]', ...Object.fromEntries(Array.from({ length: 73 }, (_, i) => [`biblebooks${i}`, JSON.stringify([[`Book ${i + 1}`, `B${i + 1}`]])])) });
+    env.script.setProperties({ v4_metadatasource: env.base, v4_languages: '["English"]', ...Object.fromEntries(Array.from({ length: 73 }, (_, i) => [`v4_biblebooks${i}`, JSON.stringify([[`Book ${i + 1}`, `B${i + 1}`]])])) });
     env.call('setDefaultUserProperties');
     env.user.setProperty('LayoutPrefs', JSON.stringify({ ...JSON.parse(env.user.getProperty('LayoutPrefs')), BOOKCHAPTERFORMAT: 1 }));
     env.call('docInsert', { results: [verse('1', 'x')] });
@@ -277,4 +277,26 @@ test('the full reference in the heading has no leftover of the chapter', () => {
     assert.equal(heading('Sal113b(115),3'), 'Psalms 1,3');
     assert.equal(heading('115(113b),3'), 'Psalms 1,3');
     assert.equal(heading('1Cor13,4'), 'Psalms 1,4');
+});
+
+test('the cache leaves the properties of the published v3 add-on alone', () => {
+    const v3 = { biblebooks0: '[["v3 book","v3"]]', languages: '["English"]', versions: '{"CEI2008":"CEI|2008|it"}', CEI2008IDX: '{}' };
+    const env = addon((url) => {
+        if (isRegistration(url)) { return { body: { token: 'token-1' } }; }
+        return { body: url.endsWith('biblebooks') ? { results: Array.from({ length: 73 }, (_, i) => [[`Book ${i + 1}`, `B${i + 1}`]]), languages: ['ENGLISH'] } : { validversions_fullname: { NABRE: 'New American|2011|en' } } };
+    }, { script: { CLIENT_KEY: 'client-key', ...v3 } });
+    assert.equal(env.call('getLocalizedBookNames', 'en').biblebooks[0], 'Book 1');
+    for (const [key, value] of Object.entries(v3)) { assert.equal(env.script.getProperty(key), value, key); }
+    const added = env.script.getKeys().filter((key) => key !== 'CLIENT_KEY' && !(key in v3));
+    assert.equal(added.length, 76);
+    assert.ok(added.every((key) => key.startsWith('v4_')), added.join());
+});
+
+test('the dialogs read the cached metadata through the prefix', () => {
+    for (const file of ['Sidebar.html', 'Settings.html']) {
+        const html = fs.readFileSync(new URL(file, root), 'utf8');
+        const reads = [...html.matchAll(/scriptProperties\.getProperty\(([^)]*)\)/g)].map((match) => match[1]);
+        assert.ok(reads.length > 0, file);
+        for (const read of reads) { assert.match(read, /^CACHEPREFIX\+/, file); }
+    }
 });

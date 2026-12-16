@@ -36,7 +36,12 @@ _______
 
 The add-on talks to version 4 of the BibleGet API, at the address in `ENDPOINTURL` (`Code.gs`): the development server `https://query.bibleget.io/dev/` until v4 is released, then `https://query.bibleget.io/v4/`.
 
-The API needs a key. In the Apps Script editor, go to Project settings > Script properties and add `CLIENT_KEY`, with a `google-docs` client key issued by the same server. Never commit it. With it the add-on registers each Google user on first use, and keeps that user's token in their user properties (`Api.gs`).
+The API needs a key: the script property `CLIENT_KEY`, with a `google-docs` client key issued by the same server. Never commit it.
+
+* In a new project, add it in the Apps Script editor, under Project settings > Script properties, before you first open the add-on.
+* Once the add-on has cached its metadata there are more than 50 properties, and that page is read-only. To add or change the key then, put this function in a temporary file, run it from the editor, and delete the file before you save a version of the project: `function setClientKey(){ PropertiesService.getScriptProperties().setProperty("CLIENT_KEY","the key"); }`
+
+With the key the add-on registers each Google user on first use, and keeps that user's token in their user properties (`Api.gs`).
 
 Run the tests with Node 22 or later, with no dependencies to install: `node --test`. They use stand-ins for the Apps Script services, so also try a change in a real document.
 
