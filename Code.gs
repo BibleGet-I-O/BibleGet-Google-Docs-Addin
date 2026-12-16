@@ -15,6 +15,7 @@ const CURRENTSTATE = ADDONSTATE.PRODUCTION;
 //The client key in the script properties must come from the same server. See Api.gs.
 const ENDPOINTURL = "https://query.bibleget.io/dev/";
 const SETTINGSWINDOW = { HEIGHT: 580, WIDTH: 900 };
+const MEANINGLIMIT = 30; //how many verses a search by meaning gives: what a copyrighted version allows in one request
 
 let AUTHMODE = null;
 
@@ -311,7 +312,8 @@ function openSearchResults($searchresults){
   try{ locale = getUserLocale(); }
   catch(e){ alertMe("Error: " + e.message + "\r\nFile: " + e.fileName + "\r\nLine: " + e.lineNumber); }
   let html = HtmlService.createTemplateFromFile('SearchResults');
-  html.searchresults = JSON.stringify($searchresults);
+  //the dialog has this inside a script: what the user typed must not be able to close it
+  html.searchresults = JSON.stringify($searchresults).replace(/</g,'\\u003c');
   //consoleLog("stringified search results:");
   //consoleLog(JSON.stringify($searchresults));
   let evaluated = html.evaluate()
@@ -594,23 +596,33 @@ function fetchData(request){
   return answer.json;
 }
 
+//Function fetchSearchResults @ used in SidebarJS to search one Bible version, and open the results
+//mode 'words' = the verses with these words (or with the exact phrase); mode 'meaning' = the verses closest to a theme or idea
 function fetchSearchResults(request){
-  let {version,keyword,exactmatch} = request;
+  let {mode,version,keyword,exactmatch} = request;
   let locale = "en";
   try{ locale = getUserLocale(); }
   catch(e){ alertMe("Error: " + e.message + "\r\nFile: " + e.fileName + "\r\nLine: " + e.lineNumber); }
-  let answer = apiFetch_('search/keyword',{params:{'keyword':keyword,'version':version,'match':(exactmatch ? 'exact' : 'fulltext'),'return':'json'}});
+  let byMeaning = mode === 'meaning';
+  //the hybrid route ranks by meaning, and adds the matches of the words when there are any
+  let answer = byMeaning
+    ? apiFetch_('search/hybrid',{params:{'query':keyword,'version':version,'limit':MEANINGLIMIT,'return':'json'}})
+    : apiFetch_('search/keyword',{params:{'keyword':keyword,'version':version,'match':(exactmatch ? 'exact' : 'fulltext'),'return':'json'}});
   if(!answer.ok){
-    alertMe(answer.message);
+    if(byMeaning && answer.code === 503){ alertMe(__('Semantic search is not available right now.',locale)); }
+    else if(answer.code === 422){ alertMe(__(byMeaning ? 'Try other words for that theme or idea.' : 'Try a longer or less common word.',locale)); }
+    else{ alertMe(answer.message); }
     return false;
   }
   if(answer.json.results.length === 0){
-    alertMe(__('There were no results for the keyword {k} in the version {v}',locale).formatUnicorn({k:keyword,v:version}) );
+    alertMe(__('No results for “{k}” in {v}.',locale).formatUnicorn({k:keyword,v:version}) );
   }
   else{
     //the API does not repeat what was searched, nor give the reference of a result: the dialog shows the one, docInsert reads the other
-    Object.assign(answer.json.info,{'keyword':keyword,'version':version});
+    Object.assign(answer.json.info,{'mode':(byMeaning ? 'meaning' : 'words'),'exactmatch':(!byMeaning && exactmatch === true),'keyword':keyword,'version':version});
     for(let verse of answer.json.results){ verse.originalquery = verse.chapter + ',' + verse.verse + (verse.verse_segment || ''); }
+    //a search by words answers in the order of the Bible: put the most relevant first. An exact phrase has no score.
+    if(!byMeaning){ answer.json.results.sort((a,b) => (b.score || 0) - (a.score || 0)); }
     openSearchResults(JSON.stringify(answer.json));
   }
 }
@@ -1246,7 +1258,7 @@ String.prototype.formatUnicorn = String.prototype.formatUnicorn ||
                 : arguments[0];
 
             for (key in args) {
-                str = str.replace(new RegExp("\\{" + key + "\\}", "gi"), args[key]);
+                str = str.replace(new RegExp("\\{" + key + "\\}", "gi"), () => args[key]);
             }
         }
 
