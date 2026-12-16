@@ -442,6 +442,17 @@ test('there is one space between a verse number and the text, and between verses
     const hidden = { LayoutPrefs: { SHOWVERSENUMBERS: 2 } };
     assert.match(text(prose, hidden), /(^|\n)One\. Two\. Three\. Four\./);
     assert.match(text([verse('1', 'One.'), verse('2', 'Two.', { verse_label: '' })]), / 1 One\. Two\./);
+    //a number that the edition prints without text already ends with a space
+    for (const next of ['Two.', '<i>Two</i>.']) {
+        for (const NOVERSIONFORMATTING of [false, true]) {
+            const prefs = { ParagraphStyles: { NOVERSIONFORMATTING } };
+            assert.match(text([verse('1', ''), verse('2', next, { verse_label: '' }), verse('3', 'Three.')], prefs), / 1 Two\. 3 Three\./);
+            assert.match(text([verse('1', ''), verse('2', next), verse('3', 'Three.')], prefs), / 1 2 Two\. 3 Three\./);
+        }
+    }
+    const inline = { LayoutPrefs: { BOOKCHAPTERPOSITION: 3 } };
+    assert.doesNotMatch(text([verse('1', 'One.'), verse('2', '')], inline), /  /);
+    assert.match(text([verse('1', 'One.'), verse('2', '')], inline), / 1 One\. 2 \S/);
 });
 
 test('the textual tradition goes to the server under its name', () => {

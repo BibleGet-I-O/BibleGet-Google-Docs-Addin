@@ -748,6 +748,8 @@ function docInsert(json){
   var versenum,
       newPar;  
   let bookChapterPar, versionPar;
+  //what goes before the next piece of text in the same paragraph: nothing, after a number that has no text
+  let gap = ' ';
   
   for(var i=0;i<verses.length;i++){
     
@@ -785,7 +787,7 @@ function docInsert(json){
               bookChapterPargr = BibleGetGlobal.currentPar.appendText(BibleGetGlobal.stack.bookchapter.shift());
               break;
             case BGET.POS.BOTTOMINLINE:
-              bookChapterPargr = BibleGetGlobal.currentPar.appendText(' '+BibleGetGlobal.stack.bookchapter.shift());
+              bookChapterPargr = BibleGetGlobal.currentPar.appendText(gap+BibleGetGlobal.stack.bookchapter.shift());
               break;
           }
           setTextStyles(bookChapterPargr,BibleGetProperties,BGET.PTYPE.BOOKCHAPTER);
@@ -897,7 +899,7 @@ function docInsert(json){
             //if we have started accumulating more than one element at this point, 
             //then we print one from the top of the stack (array.shift) to the document 
             //(i.e. if this is the first element we encounter we don't print anything yet)
-            bookChapterPar = BibleGetGlobal.currentPar.appendText(' '+BibleGetGlobal.stack.bookchapter.shift()); 
+            bookChapterPar = BibleGetGlobal.currentPar.appendText(gap+BibleGetGlobal.stack.bookchapter.shift()); 
             setTextStyles(bookChapterPar,BibleGetProperties,BGET.PTYPE.BOOKCHAPTER);
             BibleGetGlobal.firstFmtVerse = false; //TODO: double check what we're doing with this variable, is it needed only when creating paragraphs? so perhaps not here?
           }          
@@ -906,16 +908,18 @@ function docInsert(json){
     //docLog("so far so good");
     
     //between two verses in the same paragraph: the spaces around the number, or else a space
-    let separator = ' ';
+    let separator = gap, numbergap = gap;
+    gap = ' ';
     if(newelement.newverse){
       if(BibleGetGlobal.iterateNewPar || newelement.newchapter){
         separator = '';
+        numbergap = ' ';
         BibleGetGlobal.iterateNewPar = false;
         BibleGetGlobal = createNewPar(BibleGetGlobal,BibleGetProperties);
         BibleGetGlobal.currentPar.setAlignment(BibleGetProperties.ParagraphStyles.PARAGRAPHALIGN);
       }
       if(BibleGetProperties.LayoutPrefs.SHOWVERSENUMBERS === BGET.VISIBILITY.SHOW && verseLabel !== ''){
-        let versenum = BibleGetGlobal.currentPar.appendText(" " + verseLabel + " ");
+        let versenum = BibleGetGlobal.currentPar.appendText(numbergap + verseLabel + " ");
         setTextStyles(versenum,BibleGetProperties,BGET.PTYPE.VERSENUMBER);
         separator = '';
       }
@@ -926,10 +930,13 @@ function docInsert(json){
     //var partial = element.appendText(" " + verses[i].partialverse + " ");
     //partial.setBold(false).setItalic(true).setFontSize(6).setForegroundColor("#FF0000");
     
-    //the edition prints the number of this verse without text
-    if(!verses[i].text){ continue; }
     //some texts start or end with a space, others don't
-    verses[i].text = verses[i].text.trim();
+    verses[i].text = (verses[i].text || '').trim();
+    //the edition prints the number of this verse without text
+    if(verses[i].text === ''){
+      gap = separator;
+      continue;
+    }
     
     //before appending the verse text, we need to parse it to see if it contains special markup
     if(ANYTAG.test(verses[i].text)){
@@ -989,7 +996,7 @@ function docInsert(json){
     case BGET.POS.BOTTOMINLINE:
       if(BibleGetGlobal.stack.bookchapter.length > 0){
         //if we still have something on the stack, then we print it to the document 
-        bookChapterPar = BibleGetGlobal.currentPar.appendText(' '+BibleGetGlobal.stack.bookchapter.shift()); 
+        bookChapterPar = BibleGetGlobal.currentPar.appendText(gap+BibleGetGlobal.stack.bookchapter.shift()); 
         setTextStyles(bookChapterPar,BibleGetProperties,BGET.PTYPE.BOOKCHAPTER);
         BibleGetGlobal.firstFmtVerse = false; //TODO: double check what we're doing with this variable, is it needed only when creating paragraphs? so perhaps not here?
       }          
