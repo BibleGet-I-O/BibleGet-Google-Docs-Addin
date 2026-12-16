@@ -20,7 +20,7 @@ Use your own Apps Script project, with [clasp](https://github.com/google/clasp):
 3. Create a Google Doc and open Extensions > Apps Script. Copy the script ID from Project Settings.
 4. Run `cp .clasp.json.example .clasp.json` and put your script ID in the copy. Git ignores that file.
 5. Run `clasp push`. This replaces everything in your Apps Script project.
-6. In Project Settings > Script properties, add `CLIENT_KEY`. Open an issue to ask for a development key, and a maintainer will arrange to send it to you privately. Never commit a key or post it in an issue.
+6. In Project Settings > Script properties, add `CLIENT_KEY`. Open an issue to ask for a development key, and a maintainer will arrange to send it to you privately. Never commit a key or post it in an issue. Do this before you first open the add-on: after that the project has more than 50 properties, and the page is read-only. To change the key later, see "Development" in the [README](README.md).
 7. Reload the document and open the add-on from the Extensions menu.
 
 Commit your work before you run `clasp pull`: it overwrites local files.
