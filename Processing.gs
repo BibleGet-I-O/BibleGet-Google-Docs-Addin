@@ -108,6 +108,9 @@ function toProperCase(txt){
 }
 
 
+//All versions of the add-on share the script properties. The published v3 add-on caches its own metadata there, without a prefix: never overwrite it
+const CACHEPREFIX = "v4_";
+
 /*
  * Function setScriptProps
  * Caches the names of the books and the list of the Bible versions in the script properties, for all users.
@@ -118,10 +121,10 @@ function setScriptProps(){
   let versions = books.ok ? apiFetch_('metadata/bibleversions') : books;
   if(!versions.ok){ throw new Error(versions.message); }
   let props = {};
-  books.json.results.forEach((book,i) => { props["biblebooks"+i] = JSON.stringify(book); });
-  props["languages"] = JSON.stringify(books.json.languages.map(str => toProperCase(str)));
-  props["versions"] = JSON.stringify(versions.json.validversions_fullname);
-  props["metadatasource"] = ENDPOINTURL;
+  books.json.results.forEach((book,i) => { props[CACHEPREFIX+"biblebooks"+i] = JSON.stringify(book); });
+  props[CACHEPREFIX+"languages"] = JSON.stringify(books.json.languages.map(str => toProperCase(str)));
+  props[CACHEPREFIX+"versions"] = JSON.stringify(versions.json.validversions_fullname);
+  props[CACHEPREFIX+"metadatasource"] = ENDPOINTURL;
   PropertiesService.getScriptProperties().setProperties(props);
 }
 
@@ -130,7 +133,7 @@ function setScriptProps(){
  * The cache is filled on first use, and again when the add-on moves to another server
  */
 function ensureScriptProps(){
-  if(PropertiesService.getScriptProperties().getProperty("metadatasource") !== ENDPOINTURL){ setScriptProps(); }
+  if(PropertiesService.getScriptProperties().getProperty(CACHEPREFIX+"metadatasource") !== ENDPOINTURL){ setScriptProps(); }
 }
 
 function refreshData(){

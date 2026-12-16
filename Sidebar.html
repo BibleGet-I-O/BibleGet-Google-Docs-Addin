@@ -17,7 +17,7 @@
   
   var scriptProperties = PropertiesService.getScriptProperties();
   ensureScriptProps();
-  var propVersions = scriptProperties.getProperty("versions");
+  var propVersions = scriptProperties.getProperty(CACHEPREFIX+"versions");
   var versions = JSON.parse(propVersions);
   var versionsbylang = {};
   var langs = [];

@@ -1217,11 +1217,11 @@ function getLocalizedBookNames(locale){
   let scriptProperties = PropertiesService.getScriptProperties();
   ensureScriptProps();
   let scrptProps = scriptProperties.getProperties();
-  let languages = JSON.parse(scrptProps["languages"]);
+  let languages = JSON.parse(scrptProps[CACHEPREFIX+"languages"]);
   //Logger.log(languages);
   let idx,scrptprop,jsbook,lclbook,lclabbrev;
   for(let i=0;i<73;i++){
-    scrptprop = "biblebooks"+i;
+    scrptprop = CACHEPREFIX+"biblebooks"+i;
     jsbook = JSON.parse(scrptProps[scrptprop]);
     idx = languages.indexOf(forLanguage);    
     if(idx==-1){ idx = languages.indexOf("English"); }
