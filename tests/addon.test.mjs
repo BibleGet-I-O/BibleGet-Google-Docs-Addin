@@ -99,7 +99,7 @@ function server(data = quote) {
     return handler;
 }
 const stored = (env) => JSON.parse(env.user.getProperty('Installation'));
-const ask = (env, query = 'Jn3,16') => env.call('fetchData', { query, version: 'NABRE', preferorigin: 'GREEK' });
+const ask = (env, query = 'Jn3,16') => env.call('fetchData', { query, version: 'NABRE', text_tradition: 'GREEK' });
 
 test('the first request registers the user, and the next ones use the stored token', () => {
     const env = addon(server());
@@ -264,7 +264,7 @@ test('what the user typed cannot close the script of the results dialog', () => 
 test('the search texts are translated', () => {
     const env = addon(server());
     const used = ['Sidebar.html', 'SearchResults.html'].flatMap((file) => [...fs.readFileSync(new URL(file, root), 'utf8').matchAll(/__\((["'])(.*?)\1,locale\)/g)].map((m) => m[2]));
-    const search = used.filter((text) => /search|verse|phrase|filter|order by|insert|words|meaning|longer|shepherd|trust in/i.test(text));
+    const search = used.filter((text) => /search|verse|phrase|filter|order by|insert|words|meaning|longer|shepherd|trust in|tradition|greek|hebrew/i.test(text));
     assert.ok(search.length > 15);
     for (const text of search) {
         for (const locale of ['en', 'it', 'es', 'fr', 'de', 'pt']) { assert.ok(env.run(`translatables[${JSON.stringify(text)}]?.${locale}`), `${locale}: ${text}`); }
@@ -304,7 +304,7 @@ function insert(rows, prefs = {}) {
 
 test('a lettered verse and a printed label keep the number the edition prints', () => {
     const { lines } = insert([verse('4', 'one', { verse_segment: 'a' }), verse('4', 'two', { verse_segment: 'b' }), verse('5', 'three', { verse_label: '12:1' }), verse('6', 'four', { verse_label: '' }), verse('7', '')]);
-    assert.equal(lines.at(-1), ' 4a one 4b two 12:1 threefour 7 ');
+    assert.equal(lines.at(-1), ' 4a one 4b two 12:1 three four 7 ');
 });
 
 test('no words are lost in formatted lines, whatever tags they have', () => {
@@ -326,7 +326,7 @@ test('each line of poetry is a paragraph', () => {
 
 test('without the formatting of the version there are no tags', () => {
     const { lines } = insert([verse('1', '<pof>The L<sm>ORD</sm>, <i>my</i></pof>\n<bq>b</bq>')], { ParagraphStyles: { NOVERSIONFORMATTING: true } });
-    assert.equal(lines.at(-1).replace(/\s+/g, ' '), ' 1 The LORD, my b ');
+    assert.equal(lines.at(-1).replace(/\s+/g, ' '), ' 1 The LORD, my b');
 });
 
 test("the book's name in the user's language does not depend on the order of the edition", () => {
@@ -371,7 +371,7 @@ test('the dialogs read the cached metadata through the prefix', () => {
 const john = { version: 'NABRE', book: 'John', bookabbrev: 'Jn', univbooknum: 50, chapter: 3, verse: 16, verse_label: '16', originalquery: 'Jn3,16', text: 'For God so loved <sm>the</sm> world' };
 const insertQuote = (env) => {
     env.call('setDefaultUserProperties');
-    return env.call('insertQuote', { query: 'Jn3,16', version: 'NABRE', preferorigin: 'GREEK' });
+    return env.call('insertQuote', { query: 'Jn3,16', version: 'NABRE', text_tradition: 'GREEK' });
 };
 
 test('a quote is fetched and inserted in one call, which gives back only the messages', () => {
@@ -430,4 +430,33 @@ test('every line of poetry is indented, not only the first one of a verse', () =
     assert.deepEqual(line('four'), [0, 14.4, true]);
     assert.deepEqual(line('five'), [28.8, 28.8, false]);
     assert.deepEqual(line('six'), [14.4, 14.4, false]);
+});
+
+test('there is one space between a verse number and the text, and between verses', () => {
+    const text = (rows, prefs) => insert(rows, prefs).lines.join('\n');
+    const prose = [verse('1', 'One. '), verse('2', ' Two. '), verse('3', ' <i>Three</i>. \n'), verse('4', 'Four.')];
+    assert.match(text(prose), / 1 One\. 2 Two\. 3 Three\. 4 Four\./);
+    assert.match(text(prose, { ParagraphStyles: { NOVERSIONFORMATTING: true } }), / 1 One\. 2 Two\. 3 Three\. 4 Four\./);
+    assert.match(text([verse('1', '<pof> One</pof>\n<poi>two</poi>'), verse('2', ' Three')], { ParagraphStyles: { NOVERSIONFORMATTING: true } }), / 1 One two 2 Three/);
+    //without numbers the verses are still apart, whether or not their texts have a space
+    const hidden = { LayoutPrefs: { SHOWVERSENUMBERS: 2 } };
+    assert.match(text(prose, hidden), /(^|\n)One\. Two\. Three\. Four\./);
+    assert.match(text([verse('1', 'One.'), verse('2', 'Two.', { verse_label: '' })]), / 1 One\. Two\./);
+    //a number that the edition prints without text already ends with a space
+    for (const next of ['Two.', '<i>Two</i>.']) {
+        for (const NOVERSIONFORMATTING of [false, true]) {
+            const prefs = { ParagraphStyles: { NOVERSIONFORMATTING } };
+            assert.match(text([verse('1', ''), verse('2', next, { verse_label: '' }), verse('3', 'Three.')], prefs), / 1 Two\. 3 Three\./);
+            assert.match(text([verse('1', ''), verse('2', next), verse('3', 'Three.')], prefs), / 1 2 Two\. 3 Three\./);
+        }
+    }
+    const inline = { LayoutPrefs: { BOOKCHAPTERPOSITION: 3 } };
+    assert.doesNotMatch(text([verse('1', 'One.'), verse('2', '')], inline), /  /);
+    assert.match(text([verse('1', 'One.'), verse('2', '')], inline), / 1 One\. 2 \S/);
+});
+
+test('the textual tradition goes to the server under its name', () => {
+    const env = addon(server());
+    env.call('fetchData', { query: 'Est1', version: 'NABRE', text_tradition: 'HEBREW' });
+    assert.equal(env.calls[1].payload.text_tradition, 'HEBREW');
 });
