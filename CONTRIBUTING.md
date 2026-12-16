@@ -53,3 +53,5 @@ If the workflow starts failing to log in, the credentials have expired or been r
 ### Releasing
 
 The push only updates the project's working code. Users keep the published version until you create a new version in Apps Script and select it in the Google Workspace Marketplace listing. See "Development" in the [README](README.md) for what to change before a release.
+
+A version is a copy of the working code at that moment, and another merge to `master` may have replaced it. After you create the version, open it in the editor's project history and check that its `Commit.gs` names the commit you mean to release. If it doesn't, don't select that version in the Marketplace.

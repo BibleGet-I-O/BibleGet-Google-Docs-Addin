@@ -20,6 +20,7 @@ Server entry points called from the client (grep for `google.script.run` to map 
 - `setUserProperty` / `getUserProperties` / `setUserProperties` / `resetUserProperties` — UI persistence.
 - `docInsert(json)` — the core mutation: inserts formatted Bible quotes at the cursor.
 - `refreshData()` — refreshes the cached Bible books and versions from the server, and reopens the UI.
+- Helpers: `alertMe`, `sendMail`, `getLocalizedBookNames`, `getEffectiveUserEM`, and `consoleLog` / `docLog` for debugging.
 
 A function whose name ends in `_` is private: `google.script.run` cannot call it. Keep everything that touches a credential private.
 
@@ -39,7 +40,7 @@ A function whose name ends in `_` is private: `google.script.run` cannot call it
 | `Help.html` / `Feedback.html` / `Contribute.html` / `Paypal_*.html` | Help sidebar, feedback email modal, donation modal (per-language Paypal copy). |
 | `Stylesheet.html` | Shared CSS, included via `<?!= include("Stylesheet") ?>` in `Sidebar.html`, `Settings.html` and `SearchResults.html`. |
 | `FontListAutocomplete.html` / `FontListCombobox.html` | Font picker partials included into `Settings.html`. |
-| `BibleIcon_32.html` / `DownloadIcon.html` / `EmailIcon.html` / `SearchIcon.html` | Inline base64-encoded SVG/PNG snippets, included as `background-image: url(<?!= include('…') ?>)`. |
+| `BibleIcon_32.html` / `DownloadIcon.html` / `EmailIcon.html` / `SearchIcon.html` | Inline icon snippets. `BibleIcon_32` is included directly in the markup, the others as `background-image: url(<?!= include('…') ?>)`. |
 
 ### HTML templating
 
@@ -67,11 +68,11 @@ All requests go to `ENDPOINTURL` (`Code.gs`): `https://query.bibleget.io/dev/` u
 
 ### Verse rows and formatting tags
 
-`univbooknum` (1-based) indexes the localized book names; `booknum` is the edition's own order. `getVerseLabel_` gives the number to print (`verse_label`, or else `verse` + `verse_segment`). `LINETAGS` and `INLINETAGS` in `Code.gs` list every tag the API's text can have: add a new one there.
+`univbooknum` (1-based) indexes the localized book names; `booknum` is the edition's own order. `getVerseLabel_` gives the number to print (`verse_label`, or else `verse` + `verse_segment`). `LINETAGS` and `INLINETAGS` in `Code.gs` list every tag the API's text can have: add a new one there, and handle it in `formatSections` (line tags) or in `appendInlineText_` (inline tags: both its tag checks and its formatting).
 
 ### Auth-mode dance (`onOpen`)
 
-Apps Script may invoke `onOpen` with `AuthMode.NONE` (no permissions yet, `PropertiesService` unavailable) or with `LIMITED`/`FULL`. `Code.gs` builds two different menus accordingly: when properties aren't accessible, all menu items wire to `*Deferred*` openers that re-attempt `setDefaultUserProperties()` before showing the UI. Preserve this branching when adding new menu items.
+Apps Script may invoke `onOpen` with `AuthMode.NONE` (no permissions yet, `PropertiesService` unavailable) or with `LIMITED`/`FULL`. `Code.gs` builds two different menus accordingly: when properties aren't accessible, Start and Settings wire to `*Deferred*` openers that re-attempt `setDefaultUserProperties()` before showing the UI. Preserve this branching when adding a menu item that needs the user's preferences.
 
 ### Citation grammar
 
