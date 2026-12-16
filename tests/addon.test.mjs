@@ -197,11 +197,64 @@ test('the metadata is cached, refreshed when the server changes, and leaves the 
     assert.equal(env.script.getProperty('CLIENT_KEY'), 'client-key');
 });
 
-test('a keyword search uses the v4 route', () => {
+test('a search by words sends the text as it was typed, spaces included', () => {
     const env = addon(server({ results: [{}], info: {} }));
-    env.call('fetchSearchResults', { keyword: 'pane & vino', version: 'CEI2008', exactmatch: true });
+    env.call('fetchSearchResults', { mode: 'words', keyword: 'pane & vino', version: 'CEI2008', exactmatch: true });
+    env.call('fetchSearchResults', { mode: 'words', keyword: 'light of the world', version: 'NABRE', exactmatch: false });
     assert.equal(env.calls[1].url, env.base + 'search/keyword?keyword=pane%20%26%20vino&version=CEI2008&match=exact&return=json');
-    assert.equal(env.dialogs.length, 1);
+    assert.equal(env.calls[2].url, env.base + 'search/keyword?keyword=light%20of%20the%20world&version=NABRE&match=fulltext&return=json');
+    assert.equal(env.dialogs.length, 2);
+});
+
+test('a search by meaning uses the hybrid route and keeps its order', () => {
+    const rows = [{ chapter: 1, verse: 1, score: 0.01 }, { chapter: 2, verse: 2, score: 0.03 }];
+    const env = addon(server({ results: rows, info: {} }));
+    env.call('fetchSearchResults', { mode: 'meaning', keyword: 'trust in God', version: 'NABRE', exactmatch: false });
+    assert.equal(env.calls[1].url, env.base + 'search/hybrid?query=trust%20in%20God&version=NABRE&limit=30&return=json');
+    const { info, results } = JSON.parse(JSON.parse(env.dialogs[0].searchresults));
+    assert.equal(info.mode, 'meaning');
+    assert.deepEqual(results.map((r) => r.chapter), [1, 2]);
+});
+
+test('a search by words puts the most relevant verses first, and an exact phrase keeps the order of the Bible', () => {
+    const chapters = (scores) => {
+        const env = addon(server({ results: scores.map((score, i) => ({ chapter: i + 1, verse: 1, score })), info: {} }));
+        env.call('fetchSearchResults', { mode: 'words', keyword: 'light', version: 'X', exactmatch: scores[0] === null });
+        return JSON.parse(JSON.parse(env.dialogs[0].searchresults)).results.map((r) => r.chapter);
+    };
+    assert.deepEqual(chapters([0.1, 0.3, 0.1, 0.2]), [2, 4, 1, 3]);
+    assert.deepEqual(chapters([null, null, null]), [1, 2, 3]);
+});
+
+test('a search that fails or finds nothing tells why', () => {
+    const search = (mode, answer) => {
+        const env = addon((url) => (isRegistration(url) ? { code: 201, body: { token: 't' } } : answer));
+        env.call('fetchSearchResults', { mode, keyword: 'a $& b', version: 'X', exactmatch: false });
+        assert.equal(env.dialogs.length, 0);
+        return env.alerts.join();
+    };
+    assert.equal(search('words', { code: 422, body: { detail: 'x' } }), 'Try a longer or less common word.');
+    assert.equal(search('meaning', { code: 422, body: { detail: 'x' } }), 'Try other words for that theme or idea.');
+    assert.equal(search('meaning', { code: 503 }), 'Semantic search is not available right now.');
+    assert.match(search('words', { code: 503 }), /SERVER ERROR/);
+    assert.equal(search('words', { body: { results: [], info: {} } }), 'No results for “a $& b” in X.');
+});
+
+test('what the user typed cannot close the script of the results dialog', () => {
+    const env = addon(server({ results: [{}], info: {} }));
+    env.call('fetchSearchResults', { mode: 'words', keyword: '</script><b>', version: 'X', exactmatch: true });
+    assert.doesNotMatch(env.dialogs[0].searchresults, /</);
+    assert.equal(JSON.parse(JSON.parse(env.dialogs[0].searchresults)).info.keyword, '</script><b>');
+});
+
+test('the search texts are translated', () => {
+    const env = addon(server());
+    const used = ['Sidebar.html', 'SearchResults.html'].flatMap((file) => [...fs.readFileSync(new URL(file, root), 'utf8').matchAll(/__\((["'])(.*?)\1,locale\)/g)].map((m) => m[2]));
+    const search = used.filter((text) => /search|verse|phrase|filter|order by|insert|words|meaning|longer|shepherd|trust in/i.test(text));
+    assert.ok(search.length > 15);
+    for (const text of search) {
+        for (const locale of ['en', 'it', 'es', 'fr', 'de', 'pt']) { assert.ok(env.run(`translatables[${JSON.stringify(text)}]?.${locale}`), `${locale}: ${text}`); }
+    }
 });
 
 // The route answers without the keyword, the version or the reference of a row

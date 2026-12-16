@@ -16,7 +16,7 @@ Apps Script enforces a strict boundary: `.gs` files run on Google's servers with
 
 Server entry points called from the client (grep for `google.script.run` to map them):
 - `fetchData(request)` → POSTs the references, as the user typed them, to `quote`; returns the parsed response, or `false` after alerting the user. The client then calls `docInsert(json)`.
-- `fetchSearchResults(request)` → GETs `search/keyword`, opens the `SearchResults` modal on success. It adds what v4 leaves out: `info.keyword`, `info.version` and each row's `originalquery`.
+- `fetchSearchResults(request)` → searches one Bible version and opens the `SearchResults` modal. `mode: 'words'` GETs `search/keyword` (`match=exact` for an exact phrase) and sorts by `score`, as the API answers in Bible order; `mode: 'meaning'` GETs `search/hybrid`, like the website. It adds what v4 leaves out: `info.mode`, `info.exactmatch`, `info.keyword`, `info.version` and each row's `originalquery`.
 - `setUserProperty` / `getUserProperties` / `setUserProperties` / `resetUserProperties` — UI persistence.
 - `docInsert(json)` — the core mutation: inserts formatted Bible quotes at the cursor.
 - `refreshData()` — refreshes the cached Bible books and versions from the server, and reopens the UI.
@@ -36,7 +36,7 @@ A function whose name ends in `_` is private: `google.script.run` cannot call it
 | `tests/addon.test.mjs` | Node tests with stand-ins for the Apps Script services. `.claspignore` keeps them out of the Apps Script project. |
 | `Sidebar.html` | Main UI: query input, version picker, search box, "Insert into document" button. |
 | `Settings.html` | Modal dialog (3 tabs) for paragraph / book-chapter / verse-number / verse-text styling and layout prefs. |
-| `SearchResults.html` | Modal dialog showing keyword-search hits. |
+| `SearchResults.html` | Modal dialog showing the verses a search found, with highlighting, a filter and two orders. |
 | `Help.html` / `Feedback.html` / `Contribute.html` / `Paypal_*.html` | Help sidebar, feedback email modal, donation modal (per-language Paypal copy). |
 | `Stylesheet.html` | Shared CSS, included via `<?!= include("Stylesheet") ?>` in `Sidebar.html`, `Settings.html` and `SearchResults.html`. |
 | `FontListAutocomplete.html` / `FontListCombobox.html` | Font picker partials included into `Settings.html`. |
