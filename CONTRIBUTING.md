@@ -57,8 +57,13 @@ The push only updates the project's working code. Users keep the published versi
 A version is a copy of the working code at that moment, which may no longer be the commit you tested: someone may have merged to `master`, edited the code in the editor, or re-run an older workflow. Before you select a version in the Marketplace, compare it with Git. In a separate clone, with the release commit checked out and a `.clasp.json` that has the BibleGet script ID:
 
 ```sh
-clasp pull --versionNumber <version> --deleteUnusedFiles
+rm -- *.gs *.html appsscript.json
+clasp pull --versionNumber <version>
 git status
+git rev-parse HEAD
+cat Commit.gs
 ```
 
-`git status` must show no changes. If it does show some, run the workflow again for the release commit, create a new version and compare that one.
+The `rm` matters: clasp doesn't write files that are empty in Apps Script, so without it you would keep Git's copy and miss the difference.
+
+`git status` must show no changes. It leaves out `Commit.gs`, which Git ignores, so check that file yourself: it must hold a single comment line, naming the commit that `git rev-parse HEAD` prints. If anything differs, run the workflow again for the release commit, create a new version and compare that one.
