@@ -280,28 +280,17 @@ successAcctTest = function(rtrn) {
 var queryServer = function(query,versions){
   let preferorigin = $('#bibleget-preferorigin').prop('checked') ? 'GREEK' : 'HEBREW';
   let payload = {'query':query,'version':versions.join(','),'preferorigin':preferorigin};
-  google.script.run.withFailureHandler(serverFailure).withSuccessHandler(parseResponse).fetchData(payload);
+  google.script.run.withFailureHandler(serverFailure).withSuccessHandler(parseResponse).insertQuote(payload);
 },
 serverFailure = function(error){
   alertMe(error.message);
 },
 parseResponse = function(response){
-  if(response===false || response===null){ //the user has already been told why
-    hideSpinner();
-    return;
-  }
-  if(response.results.length > 0){
-    parseResults(response);
-  }
-  else{
-    hideSpinner();
-  }
+  hideSpinner();
+  if(response===false || response===null){ return; } //the user has already been told why
+  if(response.failure){ alertMe(response.failure); }
   parseErrors(response.errors);
   parseNotices(response.notices);
-},
-parseResults = function(myjson){
-    //google.script.run.docLog(JSON.stringify(myjson));
-    google.script.run.withFailureHandler(serverFailure).withSuccessHandler(hideSpinner).docInsert(myjson);
 },
 hideSpinner = function(){
     $('.spinner').hide();
