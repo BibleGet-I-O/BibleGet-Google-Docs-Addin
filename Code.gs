@@ -1085,17 +1085,18 @@ function checkNewElements(verses,newelement){
   return newelement;
 }
 
-function createNewPar(BibleGetGlb,BibleGetProps){ 
+//indent is in points, in addition to the user's left indent. One call for all the attributes: a poem has many paragraphs
+function createNewPar(BibleGetGlb,BibleGetProps,indent=0){ 
   var newPar;
   if(newPar = BibleGetGlb.body.insertParagraph(BibleGetGlb.idx,"")){
-    newPar.setLineSpacing(BibleGetProps.ParagraphStyles.LINEHEIGHT);
-    //DocumentApp.getUi().alert("Left Indent = "+LEFTINDENT+" >> "+LEFTINDENT+"pt");
-    newPar.setIndentFirstLine(BibleGetProps.ParagraphStyles.LEFTINDENT);
-    newPar.setIndentStart(BibleGetProps.ParagraphStyles.LEFTINDENT);
-    newPar.setIndentEnd(BibleGetProps.ParagraphStyles.RIGHTINDENT);
-    let ffStyle = {};
-    ffStyle[DocumentApp.Attribute.FONT_FAMILY] = BibleGetProps.ParagraphStyles.FONT_FAMILY;
-    newPar.setAttributes(ffStyle);
+    let {LINEHEIGHT,LEFTINDENT,RIGHTINDENT,FONT_FAMILY} = BibleGetProps.ParagraphStyles;
+    newPar.setAttributes({
+      [DocumentApp.Attribute.LINE_SPACING]: LINEHEIGHT,
+      [DocumentApp.Attribute.INDENT_FIRST_LINE]: LEFTINDENT + indent,
+      [DocumentApp.Attribute.INDENT_START]: LEFTINDENT + indent,
+      [DocumentApp.Attribute.INDENT_END]: RIGHTINDENT,
+      [DocumentApp.Attribute.FONT_FAMILY]: FONT_FAMILY
+    });
     BibleGetGlb.currentPar = newPar;
     BibleGetGlb.idx++; //up the index for the next insertion
   }
@@ -1191,16 +1192,16 @@ function formatSections(thistext,BibleGetProperties,newelement,BibleGetGlobal){
     BibleGetGlobal.iterateNewPar = true;
     let isFirstLevel = /^(?:po|pof|pos|pol|bq|bqf|bql)$/.test(tag),
         //the first formatted verse after a verse in prose starts on a new line, with its number at the end of the line before
-        followsProse = isFirstLevel && !hasTextBefore && BibleGetGlobal.firstFmtVerse;
+        followsProse = isFirstLevel && !hasTextBefore && BibleGetGlobal.firstFmtVerse,
+        indent = 7.2 * (isFirstLevel ? 2 : (tag.startsWith('po3') ? 4 : 3));
     //a line starts a new paragraph, unless it starts the verse: then we already have one
     if(hasTextBefore || !newelement.newverse || followsProse){
-      BibleGetGlobal = createNewPar(BibleGetGlobal,BibleGetProperties);
+      BibleGetGlobal = createNewPar(BibleGetGlobal,BibleGetProperties,indent);
       BibleGetGlobal.currentPar.setAlignment(BibleGetProperties.ParagraphStyles.PARAGRAPHALIGN);
       if(isFirstLevel){ BibleGetGlobal.firstFmtVerse = false; }
     }
-    if(newelement.newverse && !followsProse){
-      let level = isFirstLevel ? 2 : (tag.startsWith('po3') ? 4 : 3);
-      BibleGetGlobal.currentPar.setIndentStart(BibleGetProperties.ParagraphStyles.LEFTINDENT+(7.2*level));
+    else{ //the verse number comes first, then a tab up to the indent
+      BibleGetGlobal.currentPar.setIndentStart(BibleGetProperties.ParagraphStyles.LEFTINDENT+indent);
       BibleGetGlobal.currentPar.appendText("\t");
     }
     newelement.newverse = false;

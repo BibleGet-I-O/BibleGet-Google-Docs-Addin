@@ -37,11 +37,17 @@ export function addon(handler, { user = {}, script = { CLIENT_KEY: 'client-key' 
         return ref;
     };
     const paragraph = () => {
-        const par = { runs: [], indent: 0 };
+        const par = { runs: [], indent: 0, firstLine: 0 };
         return Object.assign(par, {
             appendText: (content) => text(par, content),
             setIndentStart: (value) => { par.indent = value; },
-            ...Object.fromEntries(['setLineSpacing', 'setIndentFirstLine', 'setIndentEnd', 'setAttributes', 'setAlignment'].map((n) => [n, () => {}]))
+            setIndentFirstLine: (value) => { par.firstLine = value; },
+            setAttributes: ({ INDENT_START, INDENT_FIRST_LINE, ...rest }) => {
+                par.indent = INDENT_START ?? par.indent;
+                par.firstLine = INDENT_FIRST_LINE ?? par.firstLine;
+                par.attributes = rest;
+            },
+            ...Object.fromEntries(['setLineSpacing', 'setIndentEnd', 'setAlignment'].map((n) => [n, () => {}]))
         });
     };
     const names = new Proxy({}, { get: (_, name) => name });
@@ -403,4 +409,25 @@ test('each piece of text is styled with two calls, also with the formatting of t
     assert.equal(styleOf('S').Bold, true);
     assert.equal(styleOf('1').TextAlignment, 'SUPERSCRIPT');
     assert.equal(styleOf('a').TextAlignment, 'NORMAL');
+});
+
+test('every line of poetry is indented, not only the first one of a verse', () => {
+    const env = insert([
+        verse('1', 'In prose'),
+        verse('2', '<po>one</po>\n<poi>two</poi>\n<poil>three</poil>'),
+        verse('3', '<po>four</po>\n<po3>five</po3>'),
+        verse('4', 'He said: <po>six</po>')
+    ], { ParagraphStyles: { LEFTINDENT: 1, INTERFACEINCM: false } });
+    const line = (text) => {
+        const par = env.paragraphs.find((p) => p.runs.some((r) => r.text === text));
+        return [par.firstLine - 72, par.indent - 72].map((points) => Math.round(points * 10) / 10).concat(par.runs.some((r) => r.text === '\t'));
+    };
+    //[where the line starts, where it continues when it wraps, whether a tab follows the number]
+    assert.deepEqual(line('In prose'), [0, 0, false]);
+    assert.deepEqual(line('one'), [14.4, 14.4, false]); //the number is at the end of the prose
+    assert.deepEqual(line('two'), [21.6, 21.6, false]);
+    assert.deepEqual(line('three'), [21.6, 21.6, false]);
+    assert.deepEqual(line('four'), [0, 14.4, true]);
+    assert.deepEqual(line('five'), [28.8, 28.8, false]);
+    assert.deepEqual(line('six'), [14.4, 14.4, false]);
 });
