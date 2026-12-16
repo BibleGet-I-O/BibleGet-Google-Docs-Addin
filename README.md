@@ -34,6 +34,8 @@ _______
 
 ## DEVELOPMENT
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to propose a change and try it in your own Apps Script project.
+
 The add-on talks to version 4 of the BibleGet API, at the address in `ENDPOINTURL` (`Code.gs`): the development server `https://query.bibleget.io/dev/` until v4 is released, then `https://query.bibleget.io/v4/`.
 
 The API needs a key: the script property `CLIENT_KEY`, with a `google-docs` client key issued by the same server. Never commit it.
