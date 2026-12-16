@@ -1,0 +1,51 @@
+# Uploads master to the BibleGet Apps Script project.
+# This does not publish a release: see CONTRIBUTING.md.
+name: Push to Apps Script
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-script
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+
+  push:
+    needs: test
+    runs-on: ubuntu-latest
+    # Holds the credentials, and must allow only the master branch
+    environment: apps-script
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --global --ignore-scripts @google/clasp@3.4.1
+      - name: Push to Apps Script
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ vars.SCRIPT_ID }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ]; then
+            echo "::error::Set CLASPRC_JSON and SCRIPT_ID in the apps-script environment (see CONTRIBUTING.md)."
+            exit 1
+          fi
+          (umask 077; printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json)
+          sed "s/YOUR_SCRIPT_ID/$SCRIPT_ID/" .clasp.json.example > .clasp.json
+          clasp push --force

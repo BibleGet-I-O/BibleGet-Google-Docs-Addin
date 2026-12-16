@@ -1,0 +1,6 @@
+# Each developer's own Apps Script project: copy .clasp.json.example
+.clasp.json
+# clasp login credentials
+.clasprc.json
+# Personal Claude Code settings
+.claude/settings.local.json
