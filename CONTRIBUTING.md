@@ -33,7 +33,7 @@ Commit your work before you run `clasp pull`: it overwrites local files.
 
 ### Automatic push
 
-When `master` changes, `.github/workflows/clasp-push.yml` runs the tests and pushes the code to the BibleGet Apps Script project. Changes made directly in the Apps Script editor are overwritten.
+When `master` changes, `.github/workflows/clasp-push.yml` runs the tests and pushes the code to the BibleGet Apps Script project. Changes made directly in the Apps Script editor are overwritten. The workflow adds a file, `Commit.gs`, that names the commit it pushed.
 
 To set it up:
 

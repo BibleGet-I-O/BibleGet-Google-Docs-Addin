@@ -12,7 +12,7 @@ The other clients in the BibleGet ecosystem (WordPress plugin, MediaWiki extensi
 
 ### Server-side (`.gs`) ↔ client-side (`.html`) split
 
-Apps Script enforces a strict boundary: `.gs` files run on Google's servers with full access to `DocumentApp`, `PropertiesService`, `UrlFetchApp`, etc.; `.html` files run in a sandboxed iframe in the user's browser. They communicate **only** through `google.script.run.<serverFnName>(args).withSuccessHandler(cb)`.
+Apps Script enforces a strict boundary: `.gs` files run on Google's servers with full access to `DocumentApp`, `PropertiesService`, `UrlFetchApp`, etc.; `.html` files run in a sandboxed iframe in the user's browser. They communicate **only** through `google.script.run.withSuccessHandler(cb).<serverFnName>(args)`.
 
 Server entry points called from the client (grep for `google.script.run` to map them):
 - `fetchData(request)` → POSTs the references, as the user typed them, to `quote`; returns the parsed response, or `false` after alerting the user. The client then calls `docInsert(json)`.
@@ -37,7 +37,7 @@ A function whose name ends in `_` is private: `google.script.run` cannot call it
 | `Settings.html` | Modal dialog (3 tabs) for paragraph / book-chapter / verse-number / verse-text styling and layout prefs. |
 | `SearchResults.html` | Modal dialog showing keyword-search hits. |
 | `Help.html` / `Feedback.html` / `Contribute.html` / `Paypal_*.html` | Help sidebar, feedback email modal, donation modal (per-language Paypal copy). |
-| `Stylesheet.html` | Shared CSS, included via `<?!= include("Stylesheet") ?>` in every UI file. |
+| `Stylesheet.html` | Shared CSS, included via `<?!= include("Stylesheet") ?>` in `Sidebar.html`, `Settings.html` and `SearchResults.html`. |
 | `FontListAutocomplete.html` / `FontListCombobox.html` | Font picker partials included into `Settings.html`. |
 | `BibleIcon_32.html` / `DownloadIcon.html` / `EmailIcon.html` / `SearchIcon.html` | Inline base64-encoded SVG/PNG snippets, included as `background-image: url(<?!= include('…') ?>)`. |
 
@@ -102,5 +102,5 @@ Add the key to `translatables` in `internationalization.gs`. The fallback chain 
 ### Editing UI
 
 - The same `BGET` enum (`Code.gs`) is the source of truth for layout/style constants. UI files emit its values via `<?!=BGET.X.Y?>` so client JS and stored prefs stay aligned — don't hard-code numeric values in HTML.
-- Every UI file pulls in `Stylesheet.html` via `include(...)`. Shared CSS belongs there.
+- `Sidebar.html`, `Settings.html` and `SearchResults.html` pull in `Stylesheet.html` via `include(...)`: CSS they share belongs there. `Help.html`, `Feedback.html` and `Contribute.html` don't include it.
 - UI changes that touch user preferences must also be reflected in `DefaultUserProperties` and (if the type changes) in `BGET.TYPECASTING`. Stale legacy keys go in the cleanup list at `Code.gs` so existing users get their props reset cleanly.

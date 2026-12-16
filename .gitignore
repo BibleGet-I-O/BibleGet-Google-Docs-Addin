@@ -2,5 +2,7 @@
 .clasp.json
 # clasp login credentials
 .clasprc.json
+# Written by the workflow that pushes to Apps Script
+Commit.gs
 # Personal Claude Code settings
 .claude/settings.local.json
