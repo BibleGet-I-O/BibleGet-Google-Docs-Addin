@@ -584,7 +584,7 @@ function sendMail(txt) {
    });
 }
 
-//Function fetchData @ used in SidebarJS to get Bible quotes. The API reads the references, in any notation it supports.
+//Function fetchData @ gets Bible quotes. The API reads the references, in any notation it supports.
 //returns the parsed response, or false after telling the user what went wrong
 function fetchData(request){
   let {query,version,preferorigin} = request;
@@ -594,6 +594,20 @@ function fetchData(request){
     return false;
   }
   return answer.json;
+}
+
+//Function insertQuote @ used in SidebarJS to get Bible quotes and insert them into the document. It is one call because
+//Google takes about a second to start each one.
+//returns false when the request failed (the user has been told why), or else what is left to tell the user
+function insertQuote(request){
+  let json = fetchData(request),
+      failure = '';
+  if(json === false){ return false; }
+  if(json.results.length > 0){
+    try{ docInsert(json); }
+    catch(e){ failure = e.message; }
+  }
+  return {errors:json.errors, notices:json.notices, failure:failure};
 }
 
 //Function fetchSearchResults @ used in SidebarJS to search one Bible version, and open the results
@@ -1091,9 +1105,10 @@ function createNewPar(BibleGetGlb,BibleGetProps){
   return BibleGetGlb;
 }
 
-function setTextStyles(text,BGProperties,ptype){
+//As few calls as possible, because each one counts for every piece of text of a long passage. The text's own formatting
+//is given in overrides, named like the preferences
+function setTextStyles(text,BGProperties,ptype,overrides={}){
   var styles;
-  let fontfamily = BGProperties.ParagraphStyles.FONT_FAMILY;
   switch(ptype){
     case BGET.PTYPE.BIBLEVERSION:
     case BGET.PTYPE.BOOKCHAPTER:
@@ -1106,7 +1121,13 @@ function setTextStyles(text,BGProperties,ptype){
       styles = BGProperties.VerseTextStyles;
       break;
   }
-  text.setBold(styles.BOLD).setItalic(styles.ITALIC).setUnderline(styles.UNDERLINE).setStrikethrough(styles.STRIKETHROUGH).setFontSize(styles.FONT_SIZE).setForegroundColor(styles.FOREGROUND_COLOR).setBackgroundColor(styles.BACKGROUND_COLOR).setTextAlignment(styles.VALIGN).setFontFamily(fontfamily);
+  styles = Object.assign({FONT_FAMILY:BGProperties.ParagraphStyles.FONT_FAMILY},styles,overrides);
+  let attributes = {};
+  for(let name of ['FONT_FAMILY','FONT_SIZE','BOLD','ITALIC','UNDERLINE','STRIKETHROUGH','FOREGROUND_COLOR','BACKGROUND_COLOR']){
+    attributes[DocumentApp.Attribute[name]] = styles[name];
+  }
+  text.setAttributes(attributes);
+  text.setTextAlignment(styles.VALIGN); //there is no attribute for superscript and subscript
 }
 
 
@@ -1138,13 +1159,14 @@ function appendInlineText_(text,thisPar,BGProperties){
     if(/^<\/(?:sm|i|sup|speaker)>$/.test(part)){ open.pop(); continue; }
     if(/^<(?:sm|i|sup|speaker)>$/.test(part)){ open.push(part.slice(1,-1)); continue; }
     let textReference = thisPar.appendText(open.includes('speaker') ? " "+part+" " : part);
-    setTextStyles(textReference,BGProperties,BGET.PTYPE.VERSETEXT);
+    let overrides = {};
     if(open.includes('speaker')){
-      textReference.setBold(true).setItalic(false).setUnderline(false).setStrikethrough(false).setForegroundColor("#000000").setBackgroundColor("#9A9A9A");
+      overrides = {BOLD:true, ITALIC:false, UNDERLINE:false, STRIKETHROUGH:false, FOREGROUND_COLOR:"#000000", BACKGROUND_COLOR:"#9A9A9A"};
     }
-    if(open.includes('sm')){ textReference.setFontSize(Math.round(styles.FONT_SIZE * .85)); }
-    if(open.includes('i')){ textReference.setItalic(true); }
-    if(open.includes('sup')){ textReference.setTextAlignment(DocumentApp.TextAlignment.SUPERSCRIPT); }
+    if(open.includes('sm')){ overrides.FONT_SIZE = Math.round(styles.FONT_SIZE * .85); }
+    if(open.includes('i')){ overrides.ITALIC = true; }
+    if(open.includes('sup')){ overrides.VALIGN = DocumentApp.TextAlignment.SUPERSCRIPT; }
+    setTextStyles(textReference,BGProperties,BGET.PTYPE.VERSETEXT,overrides);
   }
 }
 

@@ -23,9 +23,17 @@ class Store {
 export function addon(handler, { user = {}, script = { CLIENT_KEY: 'client-key' } } = {}) {
     const env = { calls: [], alerts: [], mails: [], user: new Store(user), script: new Store(script), paragraphs: [], dialogs: [] };
     const text = (par, content) => {
-        const run = { text: content, style: {} };
+        const run = { text: content, style: {}, calls: 0 };
         par.runs.push(run);
-        const ref = new Proxy({}, { get: (_, name) => (value) => { run.style[String(name).slice(3)] = value; return ref; } });
+        //setAttributes({FONT_SIZE: 10}) sets the same as setFontSize(10)
+        const set = (name, value) => { run.style[name] = value; };
+        const camel = (name) => name.toLowerCase().replace(/(?:^|_)(.)/g, (_, letter) => letter.toUpperCase());
+        const ref = new Proxy({}, { get: (_, name) => (value) => {
+            run.calls++;
+            if (name === 'setAttributes') { for (const [k, v] of Object.entries(value)) { set(camel(k), v); } }
+            else { set(String(name).slice(3), value); }
+            return ref;
+        } });
         return ref;
     };
     const paragraph = () => {
@@ -352,4 +360,47 @@ test('the dialogs read the cached metadata through the prefix', () => {
         assert.ok(reads.length > 0, file);
         for (const read of reads) { assert.match(read, /^CACHEPREFIX\+/, file); }
     }
+});
+
+const john = { version: 'NABRE', book: 'John', bookabbrev: 'Jn', univbooknum: 50, chapter: 3, verse: 16, verse_label: '16', originalquery: 'Jn3,16', text: 'For God so loved <sm>the</sm> world' };
+const insertQuote = (env) => {
+    env.call('setDefaultUserProperties');
+    return env.call('insertQuote', { query: 'Jn3,16', version: 'NABRE', preferorigin: 'GREEK' });
+};
+
+test('a quote is fetched and inserted in one call, which gives back only the messages', () => {
+    const env = addon(server({ results: [john], errors: [{ errNum: 1, errMessage: 'x' }], notices: [{ message: 'n' }], info: {} }));
+    const answer = JSON.parse(JSON.stringify(insertQuote(env)));
+    assert.match(env.paragraphs.flatMap((p) => p.runs).map((r) => r.text).join(''), /For God so loved the world/);
+    assert.deepEqual(answer, { errors: [{ errNum: 1, errMessage: 'x' }], notices: [{ message: 'n' }], failure: '' });
+});
+
+test('nothing is inserted when the request fails or finds nothing', () => {
+    const failed = addon((url) => (isRegistration(url) ? { code: 201, body: { token: 't' } } : { code: 500 }));
+    assert.equal(insertQuote(failed), false);
+    assert.equal(failed.alerts.length, 1);
+    const empty = addon(server());
+    assert.equal(insertQuote(empty).failure, '');
+    assert.equal(failed.paragraphs.length + empty.paragraphs.length, 0);
+});
+
+test('when the insert fails, the messages of the server are not lost', () => {
+    const env = addon(server({ results: [john], errors: [], notices: [{ message: 'n' }], info: {} }));
+    env.run("docInsert = () => { throw new Error('no cursor'); }");
+    const answer = insertQuote(env);
+    assert.equal(answer.failure, 'no cursor');
+    assert.equal(answer.notices[0].message, 'n');
+});
+
+test('each piece of text is styled with two calls, also with the formatting of the version', () => {
+    const env = insert([{ ...john, text: 'a <sm>LORD</sm> <i>b</i> <speaker>S</speaker> <sup>1</sup>' }]);
+    const runs = env.paragraphs.flatMap((p) => p.runs);
+    assert.deepEqual(runs.filter((r) => r.calls !== 2), []);
+    const styleOf = (text) => runs.find((r) => r.text.trim() === text).style;
+    assert.ok(styleOf('LORD').FontSize < styleOf('a').FontSize);
+    assert.equal(styleOf('b').Italic, true);
+    assert.equal(styleOf('S').BackgroundColor, '#9A9A9A');
+    assert.equal(styleOf('S').Bold, true);
+    assert.equal(styleOf('1').TextAlignment, 'SUPERSCRIPT');
+    assert.equal(styleOf('a').TextAlignment, 'NORMAL');
 });

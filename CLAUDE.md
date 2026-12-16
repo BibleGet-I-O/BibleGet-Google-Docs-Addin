@@ -15,10 +15,10 @@ The other clients in the BibleGet ecosystem (WordPress plugin, MediaWiki extensi
 Apps Script enforces a strict boundary: `.gs` files run on Google's servers with full access to `DocumentApp`, `PropertiesService`, `UrlFetchApp`, etc.; `.html` files run in a sandboxed iframe in the user's browser. They communicate **only** through `google.script.run.withSuccessHandler(cb).<serverFnName>(args)`.
 
 Server entry points called from the client (grep for `google.script.run` to map them):
-- `fetchData(request)` → POSTs the references, as the user typed them, to `quote`; returns the parsed response, or `false` after alerting the user. The client then calls `docInsert(json)`.
+- `insertQuote(request)` → `fetchData` (POSTs the references, as the user typed them, to `quote`), then `docInsert`. Returns the errors and notices to show, or `false` after alerting the user. One call, because Google takes about a second to start each one.
 - `fetchSearchResults(request)` → searches one Bible version and opens the `SearchResults` modal. `mode: 'words'` GETs `search/keyword` (`match=exact` for an exact phrase) and sorts by `score`, as the API answers in Bible order; `mode: 'meaning'` GETs `search/hybrid`, like the website. It adds what v4 leaves out: `info.mode`, `info.exactmatch`, `info.keyword`, `info.version` and each row's `originalquery`.
 - `setUserProperty` / `getUserProperties` / `setUserProperties` / `resetUserProperties` — UI persistence.
-- `docInsert(json)` — the core mutation: inserts formatted Bible quotes at the cursor.
+- `docInsert(json)` — the core mutation: inserts formatted Bible quotes at the cursor. `SearchResults.html` calls it directly.
 - `refreshData()` — refreshes the cached Bible books and versions from the server, and reopens the UI.
 - Helpers: `alertMe`, `sendMail`, `getLocalizedBookNames`, `getEffectiveUserEM`, and `consoleLog` / `docLog` for debugging.
 
@@ -29,7 +29,7 @@ A function whose name ends in `_` is private: `google.script.run` cannot call it
 | File | Role |
 |---|---|
 | `Api.gs` | The only place that talks to the API: `apiFetch_` (requests, errors, one retry after a 401), and the registration and storage of the user's installation token. |
-| `Code.gs` | Lifecycle (`onInstall`/`onOpen`), menu construction, UI openers (`openMainSidebar`, `openSettings`, `openSearchResults`, …), user-properties plumbing, `fetchData`/`fetchSearchResults`, and the entire document-injection pipeline (`docInsert` → `formatSections` → `createNewPar` / `appendInlineText_` / `setTextStyles`). |
+| `Code.gs` | Lifecycle (`onInstall`/`onOpen`), menu construction, UI openers (`openMainSidebar`, `openSettings`, `openSearchResults`, …), user-properties plumbing, `insertQuote`/`fetchSearchResults`, and the entire document-injection pipeline (`docInsert` → `formatSections` → `createNewPar` / `appendInlineText_` / `setTextStyles`). |
 | `Processing.gs` | The `hackRegex` Unicode-property-class shim, `toProperCase`, the metadata cache (`setScriptProps`, `ensureScriptProps`, `refreshData`) and the `Object.size` polyfill. |
 | `internationalization.gs` | Defines `translatables`, `worldlanguages`, `langcodes` plus the lookup helpers `__(str,locale)`, `_l(str,locale)`, `_c(str)`. Also defines the templating helper `include(filename)`. **Add new UI strings here.** |
 | `appsscript.json` | Manifest (`runtimeVersion: V8`, `exceptionLogging: STACKDRIVER`, timezone). |
