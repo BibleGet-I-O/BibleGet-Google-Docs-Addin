@@ -66,4 +66,4 @@ cat Commit.gs
 
 The `rm` matters: clasp doesn't write files that are empty in Apps Script, so without it you would keep Git's copy and miss the difference.
 
-`git status` must show no changes. It leaves out `Commit.gs`, which Git ignores, so check that file yourself: it must hold a single comment line, naming the commit that `git rev-parse HEAD` prints. If anything differs, run the workflow again for the release commit, create a new version and compare that one.
+`git status` must show no changes. It leaves out `Commit.gs`, which Git ignores, so check that file yourself: it must hold a single comment line, naming the commit that `git rev-parse HEAD` prints. (A version created before this workflow existed has no `Commit.gs`: for those, `git status` is the whole check.) If anything differs, re-run the workflow run of the release commit from the Actions tab, create a new version and compare that one.

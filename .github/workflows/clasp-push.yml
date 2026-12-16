@@ -49,6 +49,6 @@ jobs:
           (umask 077; printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json)
           sed "s/YOUR_SCRIPT_ID/$SCRIPT_ID/" .clasp.json.example > .clasp.json
           # clasp uploads nothing when the only change is a deleted file. This file differs
-          # for every commit, so the whole project is always replaced.
-          echo "// Pushed by GitHub Actions from commit $GITHUB_SHA" > Commit.gs
+          # for every run, re-runs included, so the whole project is always replaced.
+          echo "// Pushed by GitHub Actions from commit $GITHUB_SHA (run $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT)" > Commit.gs
           clasp push --force
